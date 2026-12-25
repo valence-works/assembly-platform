@@ -7,6 +7,7 @@ internal sealed class Outcome
 
     public required Guid Id { get; init; }
     public required Guid OrganizationId { get; init; }
+    public required Guid ProjectId { get; init; }
     public required string Statement { get; init; }
     public OutcomeState State { get; private set; } = OutcomeState.Received;
     public DateTimeOffset StatedAt { get; init; }

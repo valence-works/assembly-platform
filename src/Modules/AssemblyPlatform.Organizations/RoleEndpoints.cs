@@ -9,9 +9,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AssemblyPlatform.Organizations;
 
-internal sealed record RoleResponse(Guid Id, string Name, string Instructions);
+internal sealed record RoleResponse(Guid Id, string Name, string Instructions, Guid TeamId);
 
-internal sealed record AddRoleRequest(string Name, string Instructions);
+internal sealed record AddRoleRequest(string Name, string Instructions, Guid TeamId);
 
 internal static class RoleEndpoints
 {
@@ -29,7 +29,7 @@ internal static class RoleEndpoints
         TypedResults.Ok(await database.Roles
             .Where(role => role.OrganizationId == organizationId)
             .OrderBy(role => role.Name)
-            .Select(role => new RoleResponse(role.Id, role.Name, role.Instructions))
+            .Select(role => new RoleResponse(role.Id, role.Name, role.Instructions, role.TeamId))
             .ToListAsync(cancellationToken));
 
     private static async Task<Results<Ok<RoleResponse>, NotFound, ValidationProblem, Conflict>> AddAsync(
@@ -47,7 +47,7 @@ internal static class RoleEndpoints
             return TypedResults.ValidationProblem(errors);
         }
 
-        if (!await organizations.ExistsAsync(address.OrganizationId, cancellationToken))
+        if (!await organizations.HasTeamAsync(address.OrganizationId, request.TeamId, cancellationToken))
         {
             return TypedResults.NotFound();
         }
@@ -58,15 +58,17 @@ internal static class RoleEndpoints
             {
                 Id = address.Id,
                 OrganizationId = address.OrganizationId,
+                TeamId = request.TeamId,
                 Name = name,
                 Instructions = instructions,
             },
             cancellationToken);
 
         return stored.OrganizationId == address.OrganizationId
+            && stored.TeamId == request.TeamId
             && stored.Name == name
             && stored.Instructions == instructions
-            ? TypedResults.Ok(new RoleResponse(stored.Id, stored.Name, stored.Instructions))
+            ? TypedResults.Ok(new RoleResponse(stored.Id, stored.Name, stored.Instructions, stored.TeamId))
             : TypedResults.Conflict();
     }
 

@@ -153,6 +153,23 @@ public sealed class AssignmentTests(PlatformFixture platform) : IClassFixture<Pl
         Assert.Null((await GetTaskAsync(otherTeam)).Assignment);
     }
 
+    [Fact]
+    public async Task Another_team_of_the_organization_has_no_part_in_the_work()
+    {
+        var (team, task) = await CreatePlannedTeamAsync();
+        var secondTeam = await team.AddTeamAsync();
+        var (_, builder) = await team.AddAgentToAsync(secondTeam, "Submit");
+        var (_, lead) = await team.AddAgentToAsync(secondTeam, "Assign");
+
+        var toOutsider = await AssignAsync(team, task, builder);
+        var byOutsider = await team.ActAsync(actions =>
+            actions.AssignAsync(NewRequest(lead), team.Outcome, task, builder, default));
+
+        Assert.Equal("There is no such agent.", toOutsider.Refusal);
+        Assert.Equal("There is no such outcome.", byOutsider.Refusal);
+        Assert.Null((await GetTaskAsync(team)).Assignment);
+    }
+
     private async Task<(TestTeam Team, Guid Task)> CreatePlannedTeamAsync()
     {
         var team = await TestTeam.CreateAsync(platform, "Plan", "Assign");

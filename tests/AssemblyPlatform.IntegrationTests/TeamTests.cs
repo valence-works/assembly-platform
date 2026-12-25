@@ -20,7 +20,7 @@ public sealed class TeamTests(PlatformFixture platform) : IClassFixture<Platform
         await AddAgentAsync(organization, Guid.NewGuid(), "Grace", role);
 
         var storedRole = Assert.Single(await ListAsync<RoleView>(organization, "roles"));
-        Assert.Equal(new RoleView(role, "Builder", RoleInstructions), storedRole);
+        Assert.Equal(new RoleView(role, "Builder", RoleInstructions, organization), storedRole);
         var agents = await ListAsync<AgentView>(organization, "agents");
         Assert.Equal([("Ada", role), ("Grace", role)], agents.Select(agent => (agent.Name, agent.RoleId)));
     }
@@ -106,7 +106,7 @@ public sealed class TeamTests(PlatformFixture platform) : IClassFixture<Platform
     }
 
     private Task<HttpResponseMessage> PutRoleAsync(Guid organization, Guid id, string name, string instructions) =>
-        client.PutAsJsonAsync($"api/organizations/{organization}/roles/{id}", new { name, instructions });
+        client.PutAsJsonAsync($"api/organizations/{organization}/roles/{id}", new { name, instructions, teamId = organization });
 
     private Task<HttpResponseMessage> AddAgentAsync(Guid organization, Guid id, string name, Guid roleId) =>
         client.PutAsJsonAsync($"api/organizations/{organization}/agents/{id}", new { name, roleId });
@@ -114,7 +114,7 @@ public sealed class TeamTests(PlatformFixture platform) : IClassFixture<Platform
     private async Task<List<T>> ListAsync<T>(Guid organization, string kind) =>
         (await client.GetFromJsonAsync<List<T>>($"api/organizations/{organization}/{kind}"))!;
 
-    private sealed record RoleView(Guid Id, string Name, string Instructions);
+    private sealed record RoleView(Guid Id, string Name, string Instructions, Guid TeamId);
 
     private sealed record AgentView(Guid Id, string Name, Guid RoleId);
 }

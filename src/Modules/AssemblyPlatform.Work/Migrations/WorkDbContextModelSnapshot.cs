@@ -74,6 +74,10 @@ namespace AssemblyPlatform.Work.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("organization_id");
 
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(50)

@@ -20,6 +20,8 @@ public sealed class OrganizationsFeature : IWebShellFeature
     public void MapEndpoints(IEndpointRouteBuilder endpoints, IHostEnvironment? environment)
     {
         OrganizationEndpoints.Map(endpoints);
+        TeamEndpoints.Map(endpoints);
+        ProjectEndpoints.Map(endpoints);
         RoleEndpoints.Map(endpoints);
         AgentEndpoints.Map(endpoints);
     }

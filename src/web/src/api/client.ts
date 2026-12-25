@@ -27,7 +27,8 @@ export async function listOutcomes(organizationId: string): Promise<Outcome[]> {
 export async function stateOutcome(organizationId: string, id: string, statement: string) {
   const result = await client.PUT("/api/organizations/{organizationId}/outcomes/{id}", {
     params: { path: { organizationId, id } },
-    body: { statement },
+    // Until there is a screen to pick a project, work goes to the first one, which shares this id.
+    body: { projectId: organizationId, statement },
   });
   throwUnlessOk(result);
 }

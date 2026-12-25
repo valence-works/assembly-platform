@@ -24,7 +24,7 @@ internal sealed class Assignments(
         }
 
         var agent = await organizations.FindAgentAsync(agentId, cancellationToken);
-        if (agent?.OrganizationId != outcome.OrganizationId)
+        if (agent is null || !await organizations.WorksOnAsync(agent.TeamId, outcome.ProjectId, cancellationToken))
         {
             return "There is no such agent.";
         }

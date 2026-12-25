@@ -33,17 +33,27 @@ internal sealed class TestTeam
         var team = new TestTeam(platform);
         await team.PutAsync(team.Root, new { name = "Harbor" });
         (team.Role, team.Agent) = await team.AddAgentAsync(permissions);
-        await team.PutAsync($"{team.Root}/outcomes/{team.Outcome}", new { statement = "Customers can export invoices" });
+        await team.PutAsync($"{team.Root}/outcomes/{team.Outcome}", new { projectId = team.Organization, statement = "Customers can export invoices" });
         await team.WaitUntilOutcomeWaitsForPlanAsync();
         return team;
     }
 
-    /// <summary>Adds an agent in a new role of its own.</summary>
-    public async Task<(Guid Role, Guid Agent)> AddAgentAsync(params string[] permissions)
+    /// <summary>Adds an agent in a new role of its own. The organization's first team shares its id.</summary>
+    public Task<(Guid Role, Guid Agent)> AddAgentAsync(params string[] permissions) =>
+        AddAgentToAsync(Organization, permissions);
+
+    public async Task<Guid> AddTeamAsync()
+    {
+        var team = Guid.NewGuid();
+        await PutAsync($"{Root}/teams/{team}", new { name = "Second team" });
+        return team;
+    }
+
+    public async Task<(Guid Role, Guid Agent)> AddAgentToAsync(Guid team, params string[] permissions)
     {
         var role = Guid.NewGuid();
         var agent = Guid.NewGuid();
-        await PutAsync($"{Root}/roles/{role}", new { name = "Role", instructions = "Do the work." });
+        await PutAsync($"{Root}/roles/{role}", new { name = "Role", instructions = "Do the work.", teamId = team });
         await PutAsync($"{Root}/agents/{agent}", new { name = "Ada", roleId = role });
         (await SetPermissionsAsync(role, permissions)).EnsureSuccessStatusCode();
         return (role, agent);

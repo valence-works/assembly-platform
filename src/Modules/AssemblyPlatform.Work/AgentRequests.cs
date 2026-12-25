@@ -2,7 +2,6 @@ using AssemblyPlatform.Authority.Contracts;
 using AssemblyPlatform.Data;
 using AssemblyPlatform.Organizations.Contracts;
 using AssemblyPlatform.Work.Contracts;
-using Microsoft.EntityFrameworkCore;
 
 namespace AssemblyPlatform.Work;
 
@@ -79,10 +78,11 @@ internal sealed class AgentRequests(
             return $"This role does not have the permission {action.Needs}.";
         }
 
-        var outcome = await database.Outcomes.SingleOrDefaultAsync(
-            o => o.Id == action.OutcomeId && o.OrganizationId == agent.OrganizationId,
-            cancellationToken);
-        return outcome is null ? "There is no such outcome." : await change(outcome);
+        // An outcome of another team is reported as missing, so its existence does not leak.
+        var outcome = await database.Outcomes.FindAsync([action.OutcomeId], cancellationToken);
+        return outcome is null || !await organizations.WorksOnAsync(agent.TeamId, outcome.ProjectId, cancellationToken)
+            ? "There is no such outcome."
+            : await change(outcome);
     }
 
     private static bool Repeats(RecordedRequest earlier, AgentRequest request, AgentAction action) =>

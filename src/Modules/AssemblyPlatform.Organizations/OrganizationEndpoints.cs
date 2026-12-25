@@ -45,7 +45,15 @@ internal static class OrganizationEndpoints
             });
         }
 
-        var saved = await addOnce.RunAsync(id, new Organization { Id = id, Name = name }, cancellationToken);
+        // Every organization can start work at once. Its first team and project reuse its id.
+        var saved = await addOnce.RunAsync(
+            id,
+            new Organization { Id = id, Name = name },
+            [
+                new Team { Id = id, OrganizationId = id, Name = "Team" },
+                new Project { Id = id, OrganizationId = id, TeamId = id, Name = name },
+            ],
+            cancellationToken);
 
         return saved.Name == name
             ? TypedResults.Ok(new OrganizationResponse(saved.Id, saved.Name))
