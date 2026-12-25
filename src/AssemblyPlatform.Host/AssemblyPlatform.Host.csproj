@@ -6,6 +6,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../AssemblyPlatform.Data/AssemblyPlatform.Data.csproj"/>
+    <ProjectReference Include="../Modules/AssemblyPlatform.Authority/AssemblyPlatform.Authority.csproj"/>
     <ProjectReference Include="../Modules/AssemblyPlatform.Organizations/AssemblyPlatform.Organizations.csproj"/>
     <ProjectReference Include="../Modules/AssemblyPlatform.Work/AssemblyPlatform.Work.csproj"/>
   </ItemGroup>

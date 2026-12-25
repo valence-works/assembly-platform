@@ -19,10 +19,23 @@ internal sealed class Outcome
             State = OutcomeState.WaitingForPlan;
         }
     }
+
+    /// <summary>Returns false when the outcome is not waiting for a plan.</summary>
+    public bool TryPlan()
+    {
+        if (State != OutcomeState.WaitingForPlan)
+        {
+            return false;
+        }
+
+        State = OutcomeState.Planned;
+        return true;
+    }
 }
 
 internal enum OutcomeState
 {
     Received,
     WaitingForPlan,
+    Planned,
 }

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App"/>
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CShells.AspNetCore.Abstractions"/>
+    <ProjectReference Include="../../AssemblyPlatform.Data/AssemblyPlatform.Data.csproj"/>
+    <ProjectReference Include="../AssemblyPlatform.Authority.Contracts/AssemblyPlatform.Authority.Contracts.csproj"/>
+    <ProjectReference Include="../AssemblyPlatform.Organizations.Contracts/AssemblyPlatform.Organizations.Contracts.csproj"/>
+  </ItemGroup>
+</Project>

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using AssemblyPlatform.Authority;
 using AssemblyPlatform.Data;
 using AssemblyPlatform.Host;
 using AssemblyPlatform.Organizations;
@@ -15,7 +16,7 @@ builder.Services.ConfigureHttpJsonOptions(json =>
     json.SerializerOptions.RespectNullableAnnotations = true;
     json.SerializerOptions.RespectRequiredConstructorParameters = true;
     json.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
-    json.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    json.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
 });
 builder.Services.AddOpenApi();
 builder.Services.AddAssemblyData(
@@ -26,9 +27,12 @@ builder.Services.AddSingleton<PlatformShell>();
 builder.AddShells(shells =>
 {
     shells.ShareSingletonWithShells<NpgsqlDataSource>();
-    shells.WithAssemblies(typeof(OrganizationsFeature).Assembly, typeof(WorkFeature).Assembly);
+    shells.WithAssemblies(
+        typeof(OrganizationsFeature).Assembly,
+        typeof(AuthorityFeature).Assembly,
+        typeof(WorkFeature).Assembly);
     shells.AddShell(PlatformShell.Name, shell => shell
-        .WithFeatures("Organizations", "Work")
+        .WithFeatures("Organizations", "Authority", "Work")
         .WithConfiguration("WebRouting:Path", ""));
 });
 if (command is null)

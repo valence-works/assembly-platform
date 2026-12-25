@@ -251,6 +251,18 @@
           "System.Composition.Runtime": "9.0.0"
         }
       },
+      "assemblyplatform.authority": {
+        "type": "Project",
+        "dependencies": {
+          "AssemblyPlatform.Authority.Contracts": "[1.0.0, )",
+          "AssemblyPlatform.Data": "[1.0.0, )",
+          "AssemblyPlatform.Organizations.Contracts": "[1.0.0, )",
+          "CShells.AspNetCore.Abstractions": "[0.0.36, )"
+        }
+      },
+      "assemblyplatform.authority.contracts": {
+        "type": "Project"
+      },
       "assemblyplatform.data": {
         "type": "Project",
         "dependencies": {
@@ -272,10 +284,15 @@
       "assemblyplatform.work": {
         "type": "Project",
         "dependencies": {
+          "AssemblyPlatform.Authority.Contracts": "[1.0.0, )",
           "AssemblyPlatform.Data": "[1.0.0, )",
           "AssemblyPlatform.Organizations.Contracts": "[1.0.0, )",
+          "AssemblyPlatform.Work.Contracts": "[1.0.0, )",
           "CShells.AspNetCore.Abstractions": "[0.0.36, )"
         }
+      },
+      "assemblyplatform.work.contracts": {
+        "type": "Project"
       },
       "CShells.AspNetCore.Abstractions": {
         "type": "CentralTransitive",

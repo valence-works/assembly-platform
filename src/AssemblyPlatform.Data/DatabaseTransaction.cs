@@ -24,6 +24,16 @@ public sealed class DatabaseTransaction(DatabaseConnection connection, IEnumerab
             await transaction.CommitAsync(cancellationToken);
             return result;
         }
+        catch
+        {
+            // Otherwise a retry would find the rolled back records in memory and take them for saved ones.
+            foreach (var context in contexts)
+            {
+                context.ChangeTracker.Clear();
+            }
+
+            throw;
+        }
         finally
         {
             await EnlistAsync(null, CancellationToken.None);
@@ -40,20 +50,24 @@ public sealed class DatabaseTransaction(DatabaseConnection connection, IEnumerab
             },
             cancellationToken);
 
-    private async Task EnlistAsync(NpgsqlTransaction? transaction, CancellationToken cancellationToken)
-    {
-        foreach (var context in contexts)
-        {
-            await context.Database.UseTransactionAsync(transaction, cancellationToken);
-        }
-    }
-
-    private async Task LockAsync(Guid id, CancellationToken cancellationToken)
+    /// <summary>
+    /// Makes operations with the same id wait for each other until the transaction ends. Code that needs
+    /// two locks must always take them in the same order.
+    /// </summary>
+    public async Task LockAsync(Guid id, CancellationToken cancellationToken)
     {
         await using var command = new NpgsqlCommand(
             "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
             connection.Value);
         command.Parameters.AddWithValue(id.ToString());
         await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private async Task EnlistAsync(NpgsqlTransaction? transaction, CancellationToken cancellationToken)
+    {
+        foreach (var context in contexts)
+        {
+            await context.Database.UseTransactionAsync(transaction, cancellationToken);
+        }
     }
 }

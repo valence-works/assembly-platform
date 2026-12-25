@@ -4,7 +4,10 @@
     <Project Path="src/AssemblyPlatform.Host/AssemblyPlatform.Host.csproj" />
   </Folder>
   <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/AssemblyPlatform.Authority.Contracts/AssemblyPlatform.Authority.Contracts.csproj" />
+    <Project Path="src/Modules/AssemblyPlatform.Authority/AssemblyPlatform.Authority.csproj" />
     <Project Path="src/Modules/AssemblyPlatform.Organizations.Contracts/AssemblyPlatform.Organizations.Contracts.csproj" />
+    <Project Path="src/Modules/AssemblyPlatform.Work.Contracts/AssemblyPlatform.Work.Contracts.csproj" />
     <Project Path="src/Modules/AssemblyPlatform.Organizations/AssemblyPlatform.Organizations.csproj" />
     <Project Path="src/Modules/AssemblyPlatform.Work/AssemblyPlatform.Work.csproj" />
   </Folder>
