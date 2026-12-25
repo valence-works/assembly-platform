@@ -33,6 +33,8 @@ module boundaries. What follows is what it cannot check.
 
 ## Pull requests
 
-- One purpose each, reviewed by an agent that did not write it. A person merges.
+- One purpose each, reviewed by an agent that did not write it.
+- The agent leading the work merges once the checks pass and that review covers the exact commit. A new
+  commit needs a new review.
 - This repository is public. Never commit keys, private content or logs of agent runs.
 - Record decisions that are hard to reverse in `docs/decisions`.
