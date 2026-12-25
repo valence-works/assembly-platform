@@ -4,7 +4,8 @@ Run an organization with people and AI agents. State an outcome in your own word
 agents plans it, builds it and reviews it, coming to you only for decisions that are yours.
 
 **Early development.** Today you can create an organization and state an outcome, which then waits
-for a plan. No agent runs yet. There is no sign-in either, so only run it on your own machine.
+for a plan. Roles and the agents that fill them can be added through the API only. No agent runs yet.
+There is no sign-in either, so only run it on your own machine.
 
 ## Run it
 

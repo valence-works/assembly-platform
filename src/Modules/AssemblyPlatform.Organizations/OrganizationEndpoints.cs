@@ -33,8 +33,7 @@ internal static class OrganizationEndpoints
     private static async Task<Results<Ok<OrganizationResponse>, ValidationProblem, Conflict>> CreateAsync(
         Guid id,
         CreateOrganizationRequest request,
-        [FromServices] OrganizationsDbContext database,
-        [FromServices] DatabaseTransaction transaction,
+        [FromServices] AddOnce addOnce,
         CancellationToken cancellationToken)
     {
         var name = request.Name.Trim();
@@ -46,22 +45,7 @@ internal static class OrganizationEndpoints
             });
         }
 
-        var saved = await transaction.RunExclusiveAsync(
-            id,
-            async () =>
-            {
-                var existing = await database.Organizations.FindAsync([id], cancellationToken);
-                if (existing is not null)
-                {
-                    return existing;
-                }
-
-                var created = new Organization { Id = id, Name = name };
-                database.Add(created);
-                await database.SaveChangesAsync(cancellationToken);
-                return created;
-            },
-            cancellationToken);
+        var saved = await addOnce.RunAsync(id, new Organization { Id = id, Name = name }, cancellationToken);
 
         return saved.Name == name
             ? TypedResults.Ok(new OrganizationResponse(saved.Id, saved.Name))
