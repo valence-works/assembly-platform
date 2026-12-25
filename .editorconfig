@@ -26,6 +26,9 @@ dotnet_diagnostic.CA1711.severity = none
 
 [**/Migrations/*.cs]
 generated_code = true
+# Sonar ignores generated_code, and nobody splits a generated migration by hand.
+dotnet_diagnostic.S104.severity = none
+dotnet_diagnostic.S138.severity = none
 
 [tests/**/*.cs]
 # Test names are sentences.

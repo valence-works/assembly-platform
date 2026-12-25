@@ -14,8 +14,13 @@ public sealed class OrganizationsFeature : IWebShellFeature
     public void ConfigureServices(IServiceCollection services) =>
         services
             .AddModuleDatabase<OrganizationsDbContext>(OrganizationsDbContext.Schema)
+            .AddScoped<AddOnce>()
             .AddScoped<IOrganizationDirectory, OrganizationDirectory>();
 
-    public void MapEndpoints(IEndpointRouteBuilder endpoints, IHostEnvironment? environment) =>
+    public void MapEndpoints(IEndpointRouteBuilder endpoints, IHostEnvironment? environment)
+    {
         OrganizationEndpoints.Map(endpoints);
+        RoleEndpoints.Map(endpoints);
+        AgentEndpoints.Map(endpoints);
+    }
 }

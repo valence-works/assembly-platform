@@ -23,6 +23,36 @@ namespace AssemblyPlatform.Organizations.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("AssemblyPlatform.Organizations.Agent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("role_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_agents");
+
+                    b.HasIndex("OrganizationId", "RoleId")
+                        .HasDatabaseName("ix_agents_organization_id_role_id");
+
+                    b.ToTable("agents", "organizations");
+                });
+
             modelBuilder.Entity("AssemblyPlatform.Organizations.Organization", b =>
                 {
                     b.Property<Guid>("Id")
@@ -46,6 +76,59 @@ namespace AssemblyPlatform.Organizations.Migrations
                         .HasName("pk_organizations");
 
                     b.ToTable("organizations", "organizations");
+                });
+
+            modelBuilder.Entity("AssemblyPlatform.Organizations.Role", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Instructions")
+                        .IsRequired()
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)")
+                        .HasColumnName("instructions");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_roles");
+
+                    b.HasAlternateKey("OrganizationId", "Id")
+                        .HasName("ak_roles_organization_id_id");
+
+                    b.ToTable("roles", "organizations");
+                });
+
+            modelBuilder.Entity("AssemblyPlatform.Organizations.Agent", b =>
+                {
+                    b.HasOne("AssemblyPlatform.Organizations.Role", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "RoleId")
+                        .HasPrincipalKey("OrganizationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_agents_roles_organization_id_role_id");
+                });
+
+            modelBuilder.Entity("AssemblyPlatform.Organizations.Role", b =>
+                {
+                    b.HasOne("AssemblyPlatform.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_roles_organizations_organization_id");
                 });
 #pragma warning restore 612, 618
         }
