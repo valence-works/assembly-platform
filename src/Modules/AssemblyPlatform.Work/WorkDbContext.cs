@@ -48,6 +48,7 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
         submission.Property(s => s.SubmittedAt).HasDefaultValueSql("clock_timestamp()");
         submission.HasOne<OutcomeTask>().WithMany().HasForeignKey(s => s.TaskId).OnDelete(DeleteBehavior.Restrict);
         submission.HasIndex(s => new { s.TaskId, s.Number }).IsUnique();
+        submission.HasIndex(s => new { s.TaskId, s.Commit }).IsUnique();
 
         var finding = modelBuilder.Entity<Finding>();
         finding.Property(f => f.Text).HasMaxLength(Finding.MaximumTextLength);

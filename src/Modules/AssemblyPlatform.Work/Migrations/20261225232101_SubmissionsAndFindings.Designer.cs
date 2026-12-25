@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace AssemblyPlatform.Work.Migrations
 {
     [DbContext(typeof(WorkDbContext))]
-    [Migration("20261225231627_SubmissionsAndFindings")]
+    [Migration("20261225232101_SubmissionsAndFindings")]
     partial class SubmissionsAndFindings
     {
         /// <inheritdoc />
@@ -290,6 +290,10 @@ namespace AssemblyPlatform.Work.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_submissions");
+
+                    b.HasIndex("TaskId", "Commit")
+                        .IsUnique()
+                        .HasDatabaseName("ix_submissions_task_id_commit");
 
                     b.HasIndex("TaskId", "Number")
                         .IsUnique()

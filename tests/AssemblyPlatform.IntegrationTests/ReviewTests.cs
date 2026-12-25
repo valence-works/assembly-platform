@@ -53,6 +53,41 @@ public sealed class ReviewTests(PlatformFixture platform) : IClassFixture<Platfo
     }
 
     [Fact]
+    public async Task A_finding_cannot_be_dodged_by_submitting_an_earlier_commit_again()
+    {
+        var work = await StartWorkAsync();
+        await work.SubmitAsync(FirstCommit);
+        await work.ReportFindingAsync(FirstCommit, "The file is empty.");
+        Assert.Equal(
+            "This commit was submitted before. Submit a new one.",
+            (await work.SubmitAsync(FirstCommit)).Refusal);
+
+        await work.SubmitAsync(SecondCommit);
+
+        Assert.False((await work.SubmitAsync(FirstCommit)).Accepted);
+        Assert.Equal(2, (await work.ListSubmissionsAsync()).Count);
+    }
+
+    [Fact]
+    public async Task Another_team_cannot_judge_or_see_a_version()
+    {
+        var work = await StartWorkAsync();
+        var other = await StartWorkAsync();
+        await work.SubmitAsync(FirstCommit);
+        await other.SubmitAsync(FirstCommit);
+
+        var throughTheirOutcome = await (work with { Reviewer = other.Reviewer }).ApproveAsync(FirstCommit);
+        var throughMyOutcome = await (other with { Task = work.Task }).ApproveAsync(FirstCommit);
+        var submission = await (other with { Task = work.Task }).SubmitAsync(SecondCommit);
+
+        Assert.Equal("There is no such outcome.", throughTheirOutcome.Refusal);
+        Assert.Equal("That is not the latest version of this task.", throughMyOutcome.Refusal);
+        Assert.Equal("This task is not yours.", submission.Refusal);
+        Assert.Equal("InReview", Assert.Single(await work.ListSubmissionsAsync()).State);
+        Assert.Empty(await (other with { Task = work.Task }).ListSubmissionsAsync());
+    }
+
+    [Fact]
     public async Task Nobody_judges_a_task_they_worked_on()
     {
         var work = await StartWorkAsync("Submit", "ReportFinding", "ApproveReview");

@@ -288,6 +288,10 @@ namespace AssemblyPlatform.Work.Migrations
                     b.HasKey("Id")
                         .HasName("pk_submissions");
 
+                    b.HasIndex("TaskId", "Commit")
+                        .IsUnique()
+                        .HasDatabaseName("ix_submissions_task_id_commit");
+
                     b.HasIndex("TaskId", "Number")
                         .IsUnique()
                         .HasDatabaseName("ix_submissions_task_id_number");

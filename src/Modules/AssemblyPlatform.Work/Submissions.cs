@@ -36,6 +36,14 @@ internal sealed class Submissions(WorkDbContext database)
             return "This task already passed its review.";
         }
 
+        // Verdicts name a commit, so a repeated one would leave its findings behind.
+        if (await database.Submissions.AnyAsync(
+                submission => submission.TaskId == version.TaskId && submission.Commit == version.Commit,
+                cancellationToken))
+        {
+            return "This commit was submitted before. Submit a new one.";
+        }
+
         database.Add(new Submission
         {
             Id = Guid.NewGuid(),

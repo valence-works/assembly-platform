@@ -70,6 +70,13 @@ namespace AssemblyPlatform.Work.Migrations
                 column: "submission_id");
 
             migrationBuilder.CreateIndex(
+                name: "ix_submissions_task_id_commit",
+                schema: "work",
+                table: "submissions",
+                columns: new[] { "task_id", "commit" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
                 name: "ix_submissions_task_id_number",
                 schema: "work",
                 table: "submissions",
