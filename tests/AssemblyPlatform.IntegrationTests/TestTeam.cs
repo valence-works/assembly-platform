@@ -28,10 +28,18 @@ internal sealed class TestTeam
 
     /// <param name="platform">The running application.</param>
     /// <param name="permissions">What the role of <see cref="Agent"/> may do.</param>
-    public static async Task<TestTeam> CreateAsync(PlatformFixture platform, params string[] permissions)
+    public static Task<TestTeam> CreateAsync(PlatformFixture platform, params string[] permissions) =>
+        CreateAsync(platform, permissions, rules: null);
+
+    public static async Task<TestTeam> CreateAsync(PlatformFixture platform, string[] permissions, object? rules)
     {
         var team = new TestTeam(platform);
         await team.PutAsync(team.Root, new { name = "Harbor" });
+        if (rules is not null)
+        {
+            await team.SetRulesAsync(rules);
+        }
+
         (team.Role, team.Agent) = await team.AddAgentAsync(permissions);
         await team.PutAsync($"{team.Root}/outcomes/{team.Outcome}", new { projectId = team.Organization, statement = "Customers can export invoices" });
         await team.WaitUntilOutcomeWaitsForPlanAsync();
@@ -62,6 +70,11 @@ internal sealed class TestTeam
     public Task<HttpResponseMessage> SetPermissionsAsync(Guid role, params string[] permissions) =>
         client.PutAsJsonAsync($"{Root}/roles/{role}/permissions", new { permissions });
 
+    public Task SetRulesAsync(object rules) => PutAsync($"{Root}/rules", new { rules });
+
+    public Task<HttpResponseMessage> DecideAsync(Guid id, string kind, string? words = null, string? commit = null) =>
+        client.PutAsJsonAsync($"{Root}/outcomes/{Outcome}/decisions/{id}", new { kind, words, commit });
+
     /// <summary>Does what an agent would do, in a scope of its own like a separate request.</summary>
     public async Task<ActionAnswer> ActAsync(Func<ITeamActions, Task<ActionAnswer>> action)
     {
@@ -69,8 +82,8 @@ internal sealed class TestTeam
         return await action(scope.ServiceProvider.GetRequiredService<ITeamActions>());
     }
 
-    /// <summary>Lets <see cref="Agent"/> plan the outcome as a single task.</summary>
-    public async Task<Guid> PlanOneTaskAsync()
+    /// <summary>Lets <see cref="Agent"/> plan the outcome as a single task, which the founder approves.</summary>
+    public async Task<Guid> StartOneTaskAsync()
     {
         var answer = await ActAsync(lead => lead.PlanAsync(
             new AgentRequest(Guid.NewGuid(), Agent),
@@ -78,11 +91,18 @@ internal sealed class TestTeam
             [new PlannedTask("Write the file", "The file opens in Excel")],
             default));
         Assert.True(answer.Accepted, answer.Refusal);
+        (await DecideAsync(Guid.NewGuid(), "ApprovePlan")).EnsureSuccessStatusCode();
         return Assert.Single(await ListTasksAsync()).Id;
     }
 
     public Task<List<SubmissionView>> ListSubmissionsAsync(Guid task) =>
         GetAsync<SubmissionView>($"{Root}/outcomes/{Outcome}/tasks/{task}/submissions");
+
+    public async Task<OutcomeView> GetOutcomeAsync() =>
+        Assert.Single(await GetAsync<OutcomeView>($"{Root}/outcomes"));
+
+    public Task<List<DecisionView>> ListDecisionsAsync() =>
+        GetAsync<DecisionView>($"{Root}/outcomes/{Outcome}/decisions");
 
     public Task<List<TaskView>> ListTasksAsync() => GetAsync<TaskView>($"{Root}/outcomes/{Outcome}/tasks");
 
@@ -92,7 +112,7 @@ internal sealed class TestTeam
     private async Task WaitUntilOutcomeWaitsForPlanAsync()
     {
         var deadline = DateTime.UtcNow + WorkerDeadline;
-        while (Assert.Single(await GetAsync<OutcomeView>($"{Root}/outcomes")).State != "WaitingForPlan")
+        while ((await GetOutcomeAsync()).State != "WaitingForPlan")
         {
             Assert.True(DateTime.UtcNow < deadline, "The worker did not pick up the outcome.");
             await Task.Delay(50, TestContext.Current.CancellationToken);
@@ -103,9 +123,11 @@ internal sealed class TestTeam
         (await client.PutAsJsonAsync(path, body)).EnsureSuccessStatusCode();
 
     private async Task<List<T>> GetAsync<T>(string path) => (await client.GetFromJsonAsync<List<T>>(path))!;
-
-    private sealed record OutcomeView(string State);
 }
+
+internal sealed record OutcomeView(string State, string? ResultCommit);
+
+internal sealed record DecisionView(string Kind, string? Words, string? Commit);
 
 internal sealed record TaskView(Guid Id, string Title, string Check, AssignmentView? Assignment);
 

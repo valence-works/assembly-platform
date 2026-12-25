@@ -12,13 +12,19 @@ internal sealed record TaskInProgress(TestTeam Team, Guid Task, Guid Builder, Gu
         var team = await TestTeam.CreateAsync(platform, "Plan", "Assign");
         var (_, builder) = await team.AddAgentAsync(builderPermissions is [] ? ["Submit"] : builderPermissions);
         var (_, reviewer) = await team.AddAgentAsync("ReportFinding", "ApproveReview");
-        var task = await team.PlanOneTaskAsync();
-
-        await team.ActAsync(lead => lead.AssignAsync(NewRequest(team.Agent), team.Outcome, task, builder, default));
-        var answer = await team.ActAsync(actions =>
-            actions.AcceptAssignmentAsync(NewRequest(builder), team.Outcome, task, default));
+        var task = await team.StartOneTaskAsync();
+        var work = new TaskInProgress(team, task, builder, reviewer);
+        var answer = await work.TakeAsync();
         Assert.True(answer.Accepted, answer.Refusal);
-        return new TaskInProgress(team, task, builder, reviewer);
+        return work;
+    }
+
+    /// <summary>The lead offers the task to the builder, who accepts it.</summary>
+    public async Task<ActionAnswer> TakeAsync()
+    {
+        await Team.ActAsync(lead => lead.AssignAsync(NewRequest(Team.Agent), Team.Outcome, Task, Builder, default));
+        return await Team.ActAsync(actions =>
+            actions.AcceptAssignmentAsync(NewRequest(Builder), Team.Outcome, Task, default));
     }
 
     public Task<ActionAnswer> SubmitAsync(string commit) =>

@@ -16,7 +16,9 @@ public sealed class WorkFeature : IWebShellFeature
         services
             .AddModuleDatabase<WorkDbContext>(WorkDbContext.Schema)
             .AddScoped<StateOutcome>()
+            .AddScoped<DecideOutcome>()
             .AddScoped<AgentRequests>()
+            .AddScoped<Plans>()
             .AddScoped<Assignments>()
             .AddScoped<Submissions>()
             .AddScoped<ITeamActions, TeamActions>()
@@ -25,6 +27,8 @@ public sealed class WorkFeature : IWebShellFeature
     public void MapEndpoints(IEndpointRouteBuilder endpoints, IHostEnvironment? environment)
     {
         OutcomeEndpoints.Map(endpoints);
+        DecisionEndpoints.Map(endpoints);
+        RulesEndpoints.Map(endpoints);
         ProgressEndpoints.Map(endpoints);
         SubmissionEndpoints.Map(endpoints);
     }

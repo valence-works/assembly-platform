@@ -1,6 +1,7 @@
 using AssemblyPlatform.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace AssemblyPlatform.Work;
 
@@ -9,6 +10,8 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
     public const string Schema = "work";
 
     public DbSet<Outcome> Outcomes => Set<Outcome>();
+    public DbSet<OrganizationRules> Rules => Set<OrganizationRules>();
+    public DbSet<Decision> Decisions => Set<Decision>();
     public DbSet<OutcomeTask> Tasks => Set<OutcomeTask>();
     public DbSet<Assignment> Assignments => Set<Assignment>();
     public DbSet<Submission> Submissions => Set<Submission>();
@@ -18,14 +21,43 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        MapOutcomes(modelBuilder);
+        MapTasks(modelBuilder);
+        MapReviews(modelBuilder);
 
+        // No foreign key to the outcome: an agent may ask about one that does not exist, and that is kept too.
+        var request = modelBuilder.Entity<RecordedRequest>().ToTable("agent_requests");
+        request.Property(r => r.Action).HasConversion<string>().HasMaxLength(50);
+        // Not now(), which is when the transaction began: a request that waited its turn would sort too early.
+        request.Property(r => r.AnsweredAt).HasDefaultValueSql("clock_timestamp()");
+        request.HasIndex(r => new { r.OrganizationId, r.OutcomeId, r.AnsweredAt });
+    }
+
+    private static void MapOutcomes(ModelBuilder modelBuilder)
+    {
         var outcome = modelBuilder.Entity<Outcome>();
         outcome.Property(o => o.Statement).HasMaxLength(Outcome.MaximumStatementLength);
         outcome.Property(o => o.State).HasConversion<string>().HasMaxLength(50);
         outcome.Property(o => o.StatedAt).HasDefaultValueSql("now()");
         outcome.Property<uint>("Version").IsRowVersion();
+        outcome.Property(o => o.ResultCommit).HasMaxLength(Submission.CommitLength);
+        outcome.ComplexProperty(o => o.Rules, MapRules);
         outcome.HasIndex(o => new { o.OrganizationId, o.StatedAt });
 
+        var rules = modelBuilder.Entity<OrganizationRules>().ToTable("organization_rules");
+        rules.HasKey(r => r.OrganizationId);
+        rules.ComplexProperty(r => r.Rules, MapRules);
+
+        var decision = modelBuilder.Entity<Decision>();
+        decision.Property(d => d.Kind).HasConversion<string>().HasMaxLength(50);
+        decision.Property(d => d.Words).HasMaxLength(Decision.MaximumWordsLength);
+        decision.Property(d => d.Commit).HasMaxLength(Submission.CommitLength);
+        decision.Property(d => d.DecidedAt).HasDefaultValueSql("clock_timestamp()");
+        decision.HasOne<Outcome>().WithMany().HasForeignKey(d => d.OutcomeId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    private static void MapTasks(ModelBuilder modelBuilder)
+    {
         var task = modelBuilder.Entity<OutcomeTask>();
         task.Property(t => t.Title).HasMaxLength(OutcomeTask.MaximumTitleLength);
         task.Property(t => t.Check).HasMaxLength(OutcomeTask.MaximumCheckLength);
@@ -39,7 +71,10 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
 
         // The database itself refuses a second agent on the same task.
         assignment.HasIndex(a => a.TaskId).IsUnique().HasFilter("state <> 'Withdrawn'");
+    }
 
+    private static void MapReviews(ModelBuilder modelBuilder)
+    {
         var submission = modelBuilder.Entity<Submission>();
         submission.Property(s => s.Commit).HasMaxLength(Submission.CommitLength);
         submission.Property(s => s.Summary).HasMaxLength(Submission.MaximumSummaryLength);
@@ -54,14 +89,10 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
         finding.Property(f => f.Text).HasMaxLength(Finding.MaximumTextLength);
         finding.Property(f => f.ReportedAt).HasDefaultValueSql("clock_timestamp()");
         finding.HasOne<Submission>().WithMany().HasForeignKey(f => f.SubmissionId).OnDelete(DeleteBehavior.Restrict);
-
-        // No foreign key to the outcome: an agent may ask about one that does not exist, and that is kept too.
-        var request = modelBuilder.Entity<RecordedRequest>().ToTable("agent_requests");
-        request.Property(r => r.Action).HasConversion<string>().HasMaxLength(50);
-        // Not now(), which is when the transaction began: a request that waited its turn would sort too early.
-        request.Property(r => r.AnsweredAt).HasDefaultValueSql("clock_timestamp()");
-        request.HasIndex(r => new { r.OrganizationId, r.OutcomeId, r.AnsweredAt });
     }
+
+    private static void MapRules(ComplexPropertyBuilder<OutcomeRules> rules) =>
+        rules.Property(r => r.StartOfWork).HasConversion<string>().HasMaxLength(50);
 }
 
 internal sealed class WorkDbContextFactory : IDesignTimeDbContextFactory<WorkDbContext>

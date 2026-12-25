@@ -80,9 +80,12 @@ internal sealed class AgentRequests(
 
         // An outcome of another team is reported as missing, so its existence does not leak.
         var outcome = await database.Outcomes.FindAsync([action.OutcomeId], cancellationToken);
-        return outcome is null || !await organizations.WorksOnAsync(agent.TeamId, outcome.ProjectId, cancellationToken)
-            ? "There is no such outcome."
-            : await change(outcome);
+        if (outcome is null || !await organizations.WorksOnAsync(agent.TeamId, outcome.ProjectId, cancellationToken))
+        {
+            return "There is no such outcome.";
+        }
+
+        return outcome.IsClosed ? "The founder has closed this outcome." : await change(outcome);
     }
 
     private static bool Repeats(RecordedRequest earlier, AgentRequest request, AgentAction action) =>
