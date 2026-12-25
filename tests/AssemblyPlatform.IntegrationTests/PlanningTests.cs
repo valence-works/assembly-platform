@@ -2,6 +2,7 @@ using System.Net;
 using AssemblyPlatform.Authority.Contracts;
 using AssemblyPlatform.Data;
 using AssemblyPlatform.Host;
+using AssemblyPlatform.Work;
 using AssemblyPlatform.Work.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 

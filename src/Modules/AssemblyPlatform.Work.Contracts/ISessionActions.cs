@@ -1,0 +1,62 @@
+namespace AssemblyPlatform.Work.Contracts;
+
+/// <summary>
+/// The only way agents change anything. The session says which agent asks and what it works on, so an agent
+/// cannot speak for another one. A session that ended is refused, also when its agent does not know that yet.
+/// </summary>
+public interface ISessionActions
+{
+    /// <summary>Splits the outcome into tasks, which are worked on in the given order.</summary>
+    Task<ActionAnswer> PlanAsync(
+        SessionRequest request,
+        IReadOnlyList<PlannedTask> tasks,
+        CancellationToken cancellationToken);
+
+    /// <summary>Offers a task to an agent. Until that agent accepts, the task can still be offered to another.</summary>
+    Task<ActionAnswer> AssignAsync(
+        SessionRequest request,
+        Guid taskId,
+        Guid agentId,
+        CancellationToken cancellationToken);
+
+    /// <summary>Takes over the task of this session.</summary>
+    Task<ActionAnswer> AcceptAssignmentAsync(SessionRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Hands in a version of the task of this session for review.</summary>
+    Task<ActionAnswer> SubmitAsync(
+        SessionRequest request,
+        string commit,
+        string summary,
+        CancellationToken cancellationToken);
+
+    /// <summary>Sends a version back with a problem that has to be fixed.</summary>
+    Task<ActionAnswer> ReportFindingAsync(
+        SessionRequest request,
+        string commit,
+        string finding,
+        CancellationToken cancellationToken);
+
+    /// <summary>Approves a version, and says what was checked.</summary>
+    Task<ActionAnswer> ApproveReviewAsync(
+        SessionRequest request,
+        string commit,
+        string approval,
+        CancellationToken cancellationToken);
+
+    /// <summary>Asks something only the founder can answer.</summary>
+    Task<ActionAnswer> AskFounderAsync(SessionRequest request, string question, CancellationToken cancellationToken);
+}
+
+/// <param name="Id">Picked by the caller. Sending the same request again returns the first answer.</param>
+/// <param name="SessionId">Must come from how the agent signed in, never from what it wrote.</param>
+public sealed record SessionRequest(Guid Id, Guid SessionId);
+
+/// <param name="Title">What has to be done.</param>
+/// <param name="Check">How a reviewer can tell that it is done.</param>
+public sealed record PlannedTask(string Title, string Check);
+
+/// <param name="Refusal">Why nothing changed, or null when the request was accepted.</param>
+public sealed record ActionAnswer(string? Refusal)
+{
+    public bool Accepted => Refusal is null;
+}

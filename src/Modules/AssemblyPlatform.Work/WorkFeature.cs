@@ -18,6 +18,7 @@ public sealed class WorkFeature : IWebShellFeature
             .AddScoped<StateOutcome>()
             .AddScoped<WriteNote>()
             .AddScoped<DecideOutcome>()
+            .AddScoped<AgentAccess>()
             .AddScoped<AgentRequests>()
             .AddScoped<History>()
             .AddScoped<Plans>()
@@ -25,7 +26,10 @@ public sealed class WorkFeature : IWebShellFeature
             .AddScoped<Assignments>()
             .AddScoped<Submissions>()
             .AddScoped<ITeamActions, TeamActions>()
-            .AddScoped<IQueueHandler, HandOutcomeToLead>();
+            .AddScoped<ISessionActions, SessionActions>()
+            .AddScoped<IAgentSessions, AgentSessions>()
+            .AddScoped<NextSteps>()
+            .AddScoped<IQueueHandler, AdvanceOutcome>();
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints, IHostEnvironment? environment)
     {
@@ -35,6 +39,7 @@ public sealed class WorkFeature : IWebShellFeature
         RulesEndpoints.Map(endpoints);
         ProgressEndpoints.Map(endpoints);
         SubmissionEndpoints.Map(endpoints);
+        SessionEndpoints.Map(endpoints);
         QuestionEndpoints.Map(endpoints);
         HistoryEndpoints.Map(endpoints);
     }

@@ -12,7 +12,8 @@ public sealed class WorkQueue(DatabaseConnection connection)
 
     /// <summary>
     /// Adds a step, or gives the one already waiting a fresh start. The update matters even when it
-    /// changes nothing: it locks the row, so no worker can run the step before the caller commits.
+    /// changes nothing: it locks the row, so no worker can run the step before the caller commits. A caller
+    /// that also locks the subject must do that first, because the worker does.
     /// </summary>
     public async Task EnqueueAsync(string kind, Guid subjectId, CancellationToken cancellationToken)
     {
@@ -27,20 +28,35 @@ public sealed class WorkQueue(DatabaseConnection connection)
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
-    /// <summary>Locks and removes the next due item. Rolling back puts it back.</summary>
-    internal async Task<QueueItem?> TakeAsync(CancellationToken cancellationToken)
+    /// <summary>What the next due item is about. Another worker may take it first.</summary>
+    internal async Task<Guid?> FindNextSubjectAsync(CancellationToken cancellationToken)
+    {
+        await using var command = Command(
+            """
+            SELECT subject_id FROM queue.items
+            WHERE available_at <= now() AND attempts < $1
+            ORDER BY available_at, id
+            LIMIT 1
+            """,
+            MaximumAttempts);
+        return (Guid?)await command.ExecuteScalarAsync(cancellationToken);
+    }
+
+    /// <summary>Removes the next due item about this subject. Rolling back puts it back.</summary>
+    internal async Task<QueueItem?> TakeAsync(Guid subjectId, CancellationToken cancellationToken)
     {
         await using var command = Command(
             """
             DELETE FROM queue.items WHERE id = (
                 SELECT id FROM queue.items
-                WHERE available_at <= now() AND attempts < $1
+                WHERE available_at <= now() AND attempts < $1 AND subject_id = $2
                 ORDER BY available_at, id
                 LIMIT 1
                 FOR UPDATE SKIP LOCKED)
             RETURNING id, kind, subject_id, attempts
             """,
-            MaximumAttempts);
+            MaximumAttempts,
+            subjectId);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
         return await reader.ReadAsync(cancellationToken)

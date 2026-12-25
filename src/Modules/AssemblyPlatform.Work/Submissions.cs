@@ -1,5 +1,4 @@
 using AssemblyPlatform.Data;
-using AssemblyPlatform.Work.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace AssemblyPlatform.Work;

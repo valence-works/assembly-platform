@@ -160,6 +160,27 @@ public sealed class QueueTests : IAsyncLifetime
         Assert.True(await ProcessNextAsync());
     }
 
+    [Fact]
+    public async Task A_change_to_a_subject_can_queue_its_step_again_while_a_worker_waits_for_that_subject()
+    {
+        var subject = Guid.NewGuid();
+        await EnqueueAsync(subject);
+
+        var worker = await InScopeAsync(scope => scope.GetRequiredService<DatabaseTransaction>().RunExclusiveAsync(
+            subject,
+            async () =>
+            {
+                var waiting = ProcessNextAsync();
+                await Task.Delay(200);
+                await scope.GetRequiredService<WorkQueue>().EnqueueAsync(StepKind, subject, default);
+                return waiting;
+            },
+            default));
+
+        Assert.True(await worker);
+        Assert.Equal(subject, Assert.Single(handler.Handled));
+    }
+
     [Theory]
     [InlineData(true, "Lost the connection.")]
     [InlineData(false, "Bad character \0 in the output.")]

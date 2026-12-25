@@ -27,6 +27,8 @@ internal sealed class OrganizationsDbContext(DbContextOptions<OrganizationsDbCon
         team.Property(t => t.Name).HasMaxLength(Team.MaximumNameLength);
         team.HasOne<Organization>().WithMany().HasForeignKey(t => t.OrganizationId).OnDelete(DeleteBehavior.Restrict);
 
+        team.HasOne<Agent>().WithMany().HasForeignKey(t => t.LeadId).OnDelete(DeleteBehavior.Restrict);
+
         // Keys to a team or role include the organization, so the database itself refuses one from elsewhere.
         var project = modelBuilder.Entity<Project>();
         project.Property(p => p.Name).HasMaxLength(Project.MaximumNameLength);

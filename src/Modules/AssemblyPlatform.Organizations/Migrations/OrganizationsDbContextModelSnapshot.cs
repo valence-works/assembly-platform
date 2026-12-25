@@ -149,6 +149,10 @@ namespace AssemblyPlatform.Organizations.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("LeadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lead_id");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -164,6 +168,9 @@ namespace AssemblyPlatform.Organizations.Migrations
 
                     b.HasAlternateKey("OrganizationId", "Id")
                         .HasName("ak_teams_organization_id_id");
+
+                    b.HasIndex("LeadId")
+                        .HasDatabaseName("ix_teams_lead_id");
 
                     b.ToTable("teams", "organizations");
                 });
@@ -203,6 +210,12 @@ namespace AssemblyPlatform.Organizations.Migrations
 
             modelBuilder.Entity("AssemblyPlatform.Organizations.Team", b =>
                 {
+                    b.HasOne("AssemblyPlatform.Organizations.Agent", null)
+                        .WithMany()
+                        .HasForeignKey("LeadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_teams_agents_lead_id");
+
                     b.HasOne("AssemblyPlatform.Organizations.Organization", null)
                         .WithMany()
                         .HasForeignKey("OrganizationId")

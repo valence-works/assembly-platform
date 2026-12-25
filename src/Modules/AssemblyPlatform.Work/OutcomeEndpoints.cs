@@ -16,6 +16,7 @@ internal sealed record OutcomeResponse(
     OutcomeState State,
     int PlanNumber,
     string? ResultCommit,
+    string? Obstacle,
     DateTimeOffset StatedAt);
 
 internal sealed record StateOutcomeRequest(Guid ProjectId, string Statement);
@@ -43,6 +44,7 @@ internal static class OutcomeEndpoints
                 outcome.State,
                 outcome.PlanNumber,
                 outcome.ResultCommit,
+                outcome.Obstacle,
                 outcome.StatedAt))
             .ToListAsync(cancellationToken));
 

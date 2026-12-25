@@ -28,6 +28,22 @@ internal sealed class OrganizationDirectory(OrganizationsDbContext database) : I
             role => role.Id == roleId && role.OrganizationId == organizationId,
             cancellationToken);
 
+    public Task<Guid?> FindLeadAsync(Guid projectId, CancellationToken cancellationToken) =>
+        (from project in database.Projects
+         join team in database.Teams on project.TeamId equals team.Id
+         where project.Id == projectId
+         select team.LeadId)
+        .SingleOrDefaultAsync(cancellationToken);
+
+    public Task<List<TeamAgent>> ListAgentsAsync(Guid projectId, CancellationToken cancellationToken) =>
+        (from project in database.Projects
+         join role in database.Roles on project.TeamId equals role.TeamId
+         join agent in database.Agents on role.Id equals agent.RoleId
+         where project.Id == projectId
+         orderby agent.Name, agent.Id
+         select new TeamAgent(agent.Id, agent.Name, role.Id))
+        .ToListAsync(cancellationToken);
+
     public Task<AgentRole?> FindAgentAsync(Guid agentId, CancellationToken cancellationToken) =>
         (from agent in database.Agents
          join role in database.Roles on agent.RoleId equals role.Id

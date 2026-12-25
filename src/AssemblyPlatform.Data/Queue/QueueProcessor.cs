@@ -8,7 +8,7 @@ public sealed partial class QueueProcessor(
     IEnumerable<IQueueHandler> handlers,
     ILogger<QueueProcessor> logger)
 {
-    /// <summary>Runs the next due step. Returns false when nothing is due.</summary>
+    /// <summary>Runs the next due step. Returns false when nothing is due, or another worker just took it.</summary>
     public async Task<bool> ProcessNextAsync(CancellationToken cancellationToken)
     {
         QueueItem? item = null;
@@ -17,7 +17,7 @@ public sealed partial class QueueProcessor(
             return await transaction.RunAsync(
                 async () =>
                 {
-                    item = await queue.TakeAsync(cancellationToken);
+                    item = await TakeNextAsync(cancellationToken);
                     if (item is null)
                     {
                         return false;
@@ -34,6 +34,21 @@ public sealed partial class QueueProcessor(
             await RecordFailureAsync(item, exception, cancellationToken);
             return true;
         }
+    }
+
+    /// <summary>
+    /// Steps about the same subject wait for each other and for requests about it. The lock comes before the
+    /// queue item, the same order as in a request that changes a subject and then queues a step for it.
+    /// </summary>
+    private async Task<QueueItem?> TakeNextAsync(CancellationToken cancellationToken)
+    {
+        if (await queue.FindNextSubjectAsync(cancellationToken) is not { } subjectId)
+        {
+            return null;
+        }
+
+        await transaction.LockAsync(subjectId, cancellationToken);
+        return await queue.TakeAsync(subjectId, cancellationToken);
     }
 
     /// <summary>A new transaction also reopens the connection if losing it is what failed the step.</summary>

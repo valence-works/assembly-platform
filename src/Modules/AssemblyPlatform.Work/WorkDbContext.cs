@@ -19,6 +19,7 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
     public DbSet<Question> Questions => Set<Question>();
     public DbSet<Note> Notes => Set<Note>();
     public DbSet<HistoryEntry> History => Set<HistoryEntry>();
+    public DbSet<Session> Sessions => Set<Session>();
     public DbSet<RecordedRequest> Requests => Set<RecordedRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -75,6 +76,14 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
 
         // The database itself refuses a second agent on the same task.
         assignment.HasIndex(a => a.TaskId).IsUnique().HasFilter("state <> 'Withdrawn'");
+
+        // No foreign key to the task: a later plan may drop one that an agent worked on.
+        var session = modelBuilder.Entity<Session>();
+        session.Property(s => s.Purpose).HasConversion<string>().HasMaxLength(50);
+        session.Property(s => s.State).HasConversion<string>().HasMaxLength(50);
+        session.Property(s => s.Problem).HasMaxLength(Session.MaximumProblemLength);
+        session.Property(s => s.StartedAt).HasDefaultValueSql("clock_timestamp()");
+        session.HasOne<Outcome>().WithMany().HasForeignKey(s => s.OutcomeId).OnDelete(DeleteBehavior.Restrict);
     }
 
     private static void MapReviews(ModelBuilder modelBuilder)
@@ -107,6 +116,7 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
 
         var entry = modelBuilder.Entity<HistoryEntry>().ToTable("history");
         entry.Property(e => e.Kind).HasConversion<string>().HasMaxLength(50);
+        entry.Property(e => e.Refused).HasConversion<string>().HasMaxLength(50);
         entry.Property(e => e.HappenedAt).HasDefaultValueSql("clock_timestamp()");
         entry.HasOne<Outcome>().WithMany().HasForeignKey(e => e.OutcomeId).OnDelete(DeleteBehavior.Restrict);
         entry.HasIndex(e => new { e.ProjectId, e.Id });

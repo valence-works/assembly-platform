@@ -1,5 +1,6 @@
 using AssemblyPlatform.Authority.Contracts;
 using AssemblyPlatform.Data;
+using AssemblyPlatform.Data.Queue;
 using AssemblyPlatform.Organizations.Contracts;
 using AssemblyPlatform.Work.Contracts;
 
@@ -24,8 +25,8 @@ internal sealed record AgentAction(
 internal sealed class AgentRequests(
     WorkDbContext database,
     DatabaseTransaction transaction,
-    IOrganizationDirectory organizations,
-    IRolePermissions permissions,
+    AgentAccess access,
+    WorkQueue queue,
     History history)
 {
     /// <summary>
@@ -57,7 +58,7 @@ internal sealed class AgentRequests(
                         : new ActionAnswer("This request id was already used for something else.");
                 }
 
-                var agent = await organizations.FindAgentAsync(request.AgentId, cancellationToken);
+                var agent = await access.FindAgentAsync(request.AgentId, cancellationToken);
                 if (agent is null)
                 {
                     return new ActionAnswer("There is no such agent.");
@@ -75,19 +76,14 @@ internal sealed class AgentRequests(
                     Refusal = refusal,
                 });
                 await database.SaveChangesAsync(cancellationToken);
+                if (refusal is null)
+                {
+                    await queue.EnqueueAsync(AdvanceOutcome.StepKind, action.OutcomeId, cancellationToken);
+                }
+
                 return new ActionAnswer(refusal);
             },
             cancellationToken);
-    }
-
-    /// <summary>An outcome of another team is reported as missing, so its existence does not leak.</summary>
-    private async Task<Outcome?> FindOutcomeAsync(AgentRole agent, Guid id, CancellationToken cancellationToken)
-    {
-        var outcome = await database.Outcomes.FindAsync([id], cancellationToken);
-        return outcome is not null
-            && await organizations.WorksOnAsync(agent.TeamId, outcome.ProjectId, cancellationToken)
-            ? outcome
-            : null;
     }
 
     private async Task<string?> RunAsync(
@@ -97,29 +93,16 @@ internal sealed class AgentRequests(
         Func<Outcome, Task<string?>> change,
         CancellationToken cancellationToken)
     {
-        var outcome = await FindOutcomeAsync(agent, action.OutcomeId, cancellationToken);
+        var outcome = await access.FindOutcomeAsync(agent, action.OutcomeId, cancellationToken);
         if (outcome is null)
         {
             return "There is no such outcome.";
         }
 
-        var refusal = await RefuseAsync(outcome, agent, action, cancellationToken) ?? await change(outcome);
+        var refusal = await access.RefuseAsync(outcome, agent, action.Needs, cancellationToken)
+            ?? await change(outcome);
         history.AddRequest(outcome, request.AgentId, action, refusal);
         return refusal;
-    }
-
-    private async Task<string?> RefuseAsync(
-        Outcome outcome,
-        AgentRole agent,
-        AgentAction action,
-        CancellationToken cancellationToken)
-    {
-        if (!await permissions.AllowAsync(agent.RoleId, action.Needs, cancellationToken))
-        {
-            return $"This role does not have the permission {action.Needs}.";
-        }
-
-        return outcome.IsClosed ? "The founder has closed this outcome." : null;
     }
 
     private static bool Repeats(RecordedRequest earlier, AgentRequest request, AgentAction action) =>

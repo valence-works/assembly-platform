@@ -1,11 +1,13 @@
-namespace AssemblyPlatform.Work.Contracts;
+using AssemblyPlatform.Work.Contracts;
+
+namespace AssemblyPlatform.Work;
 
 /// <summary>
-/// The only way agents change anything. Every request is checked against the agent's role and kept,
+/// Everything an agent can do, once its session is known. Every request is checked against the agent's role and kept,
 /// whether it was accepted or refused. Three refusals are not kept: an unknown agent, an id that was
 /// already used for something else, and a request that is too large.
 /// </summary>
-public interface ITeamActions
+internal interface ITeamActions
 {
     /// <summary>Splits an outcome into tasks.</summary>
     Task<ActionAnswer> PlanAsync(
@@ -59,21 +61,11 @@ public interface ITeamActions
 }
 
 /// <param name="Id">Picked by the caller. Sending the same request again returns the first answer.</param>
-/// <param name="AgentId">Must come from the agent's own session, never from what the agent wrote.</param>
-public sealed record AgentRequest(Guid Id, Guid AgentId);
-
-/// <param name="Title">What has to be done.</param>
-/// <param name="Check">How a reviewer can tell that it is done.</param>
-public sealed record PlannedTask(string Title, string Check);
+/// <param name="AgentId">The agent whose session this is.</param>
+internal sealed record AgentRequest(Guid Id, Guid AgentId);
 
 /// <summary>One exact version of a task. What is said about it never counts for another commit.</summary>
 /// <param name="OutcomeId">The outcome the task belongs to.</param>
 /// <param name="TaskId">The task.</param>
 /// <param name="Commit">The full commit hash.</param>
-public sealed record TaskVersion(Guid OutcomeId, Guid TaskId, string Commit);
-
-/// <param name="Refusal">Why nothing changed, or null when the request was accepted.</param>
-public sealed record ActionAnswer(string? Refusal)
-{
-    public bool Accepted => Refusal is null;
-}
+internal sealed record TaskVersion(Guid OutcomeId, Guid TaskId, string Commit);
