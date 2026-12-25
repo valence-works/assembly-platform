@@ -7,7 +7,7 @@ namespace AssemblyPlatform.Work;
 internal sealed class SessionActions(
     WorkDbContext database,
     DatabaseTransaction transaction,
-    ITeamActions team) : ISessionActions
+    TeamActions team) : ISessionActions
 {
     private const string NoTask = "This session is not about a task.";
 

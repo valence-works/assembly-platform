@@ -102,6 +102,60 @@ public sealed class SessionTests(PlatformFixture platform) : IClassFixture<Platf
     }
 
     [Fact]
+    public async Task Everyone_waits_while_the_founder_has_a_question()
+    {
+        var team = await CreateLedTeamAsync(startOfWork: "RightAway");
+        var (_, builder) = await team.AddAgentAsync("Submit", "AskFounder");
+        await RunAsync(team, "Plan", (agent, request) => agent.PlanAsync(request, [.. OneTask, .. OneTask], default));
+        var task = (await team.ListTasksAsync())[0].Id;
+        var assigning = await team.WaitForSessionAsync("Assign");
+        await DoAsync(team, assigning, (agent, request) => agent.AssignAsync(request, task, builder, default));
+        var building = await team.WaitForSessionAsync("Build");
+        await DoAsync(team, assigning, (agent, request) => agent.AskFounderAsync(request, "Who does the rest?", default));
+        await team.EndSessionAsync(assigning);
+
+        var second = await team.ActAsync(
+            building, (agent, request) => agent.AskFounderAsync(request, "Which columns?", default));
+        await team.EndSessionAsync(building);
+        await team.WaitForWorkerAsync();
+
+        Assert.False(second.Accepted);
+        Assert.DoesNotContain(await team.ListSessionsAsync(), session => session.State is "Active" or "Failed");
+        await team.AnswerAsync(Assert.Single(await team.ListQuestionsAsync()).Id, "The same agent.");
+        await team.WaitForSessionAsync("Build", number: 2);
+    }
+
+    [Fact]
+    public async Task A_quick_answer_does_not_count_as_a_failure()
+    {
+        var team = await CreateLedTeamAsync();
+        var session = await team.WaitForSessionAsync("Plan");
+        await DoAsync(team, session, (agent, request) => agent.AskFounderAsync(request, "Which columns?", default));
+
+        await team.AnswerAsync(Assert.Single(await team.ListQuestionsAsync()).Id, "All of them.");
+        await team.EndSessionAsync(session);
+
+        Assert.Equal("Finished", (await team.WaitForSessionAsync("Plan")).State);
+    }
+
+    [Fact]
+    public async Task Picking_another_lead_does_not_start_the_same_work_twice()
+    {
+        var team = await CreateLedTeamAsync();
+        var (_, successor) = await team.AddAgentAsync("Plan");
+        await DoAsync(
+            team,
+            await team.WaitForSessionAsync("Plan"),
+            (agent, request) => agent.AskFounderAsync(request, "Which columns?", default));
+
+        await team.PickLeadAsync(successor);
+        await team.AnswerAsync(Assert.Single(await team.ListQuestionsAsync()).Id, "All of them.");
+        await team.WaitForWorkerAsync();
+
+        Assert.Single(await team.ListSessionsAsync());
+    }
+
+    [Fact]
     public async Task Rejecting_an_outcome_stops_its_agents()
     {
         var team = await CreateLedTeamAsync();

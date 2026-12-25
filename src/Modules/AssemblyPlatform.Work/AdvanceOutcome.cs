@@ -41,10 +41,11 @@ internal sealed class AdvanceOutcome(WorkDbContext database, NextSteps nextSteps
 
     private void Start(NextStep step, Outcome outcome, List<Session> sessions)
     {
-        // An agent does one thing at a time to a task. When its session ends, this runs again.
+        // The same work never runs twice, also when another agent would be picked for it by now, and an agent
+        // does one thing at a time to a task. When the active session ends, this runs again.
         if (sessions.Exists(session => session.State == SessionState.Active
-            && session.AgentId == step.AgentId
-            && session.TaskId == step.TaskId))
+            && session.TaskId == step.TaskId
+            && (session.Purpose == step.Purpose || session.AgentId == step.AgentId)))
         {
             return;
         }

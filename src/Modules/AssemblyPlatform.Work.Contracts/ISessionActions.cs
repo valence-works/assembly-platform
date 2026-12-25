@@ -47,7 +47,7 @@ public interface ISessionActions
     Task<ActionAnswer> AskFounderAsync(SessionRequest request, string question, CancellationToken cancellationToken);
 }
 
-/// <param name="Id">Picked by the caller. Sending the same request again returns the first answer.</param>
+/// <param name="Id">Picked by the caller. Sending the same request again in the same session returns the first answer.</param>
 /// <param name="SessionId">Must come from how the agent signed in, never from what it wrote.</param>
 public sealed record SessionRequest(Guid Id, Guid SessionId);
 

@@ -19,18 +19,21 @@ internal sealed class NextSteps(
 {
     public async Task<NextStepsAnswer> FindAsync(Outcome outcome, CancellationToken cancellationToken)
     {
-        var answer = outcome.State switch
+        // Everyone waits, because the answer may change the work and there is one open question at a time.
+        if (await database.Questions.AnyAsync(
+                question => question.OutcomeId == outcome.Id && question.Answer == null,
+                cancellationToken))
+        {
+            return new NextStepsAnswer([], null);
+        }
+
+        return outcome.State switch
         {
             OutcomeState.WaitingForPlan => await FindLeadStepAsync(
                 outcome, SessionPurpose.Plan, outcome.PlanNumber + 1, cancellationToken),
             OutcomeState.InProgress => await FindTaskStepsAsync(outcome, cancellationToken),
             _ => new NextStepsAnswer([], null),
         };
-        var waiting = await database.Questions
-            .Where(question => question.OutcomeId == outcome.Id && question.Answer == null)
-            .Select(question => question.AskedBy)
-            .ToListAsync(cancellationToken);
-        return answer with { Steps = [.. answer.Steps.Where(step => !waiting.Contains(step.AgentId))] };
     }
 
     private async Task<NextStepsAnswer> FindTaskStepsAsync(Outcome outcome, CancellationToken cancellationToken)

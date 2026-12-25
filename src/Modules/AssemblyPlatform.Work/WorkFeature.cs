@@ -25,7 +25,7 @@ public sealed class WorkFeature : IWebShellFeature
             .AddScoped<Questions>()
             .AddScoped<Assignments>()
             .AddScoped<Submissions>()
-            .AddScoped<ITeamActions, TeamActions>()
+            .AddScoped<TeamActions>()
             .AddScoped<ISessionActions, SessionActions>()
             .AddScoped<IAgentSessions, AgentSessions>()
             .AddScoped<NextSteps>()

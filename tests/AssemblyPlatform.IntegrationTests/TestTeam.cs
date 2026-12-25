@@ -167,7 +167,7 @@ internal sealed class TestTeam
     }
 
     /// <summary>Does what an agent would do, in a scope of its own like a separate request.</summary>
-    public Task<ActionAnswer> ActAsync(Func<ITeamActions, Task<ActionAnswer>> action) => UseAsync(action);
+    public Task<ActionAnswer> ActAsync(Func<TeamActions, Task<ActionAnswer>> action) => UseAsync(action);
 
     /// <summary>Does what an agent would do from its session.</summary>
     public Task<ActionAnswer> ActAsync(SessionView session, Func<ISessionActions, SessionRequest, Task<ActionAnswer>> action) =>
