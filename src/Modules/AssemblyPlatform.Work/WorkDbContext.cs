@@ -9,6 +9,8 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
     public const string Schema = "work";
 
     public DbSet<Outcome> Outcomes => Set<Outcome>();
+    public DbSet<OutcomeTask> Tasks => Set<OutcomeTask>();
+    public DbSet<RecordedRequest> Requests => Set<RecordedRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -20,6 +22,19 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
         outcome.Property(o => o.StatedAt).HasDefaultValueSql("now()");
         outcome.Property<uint>("Version").IsRowVersion();
         outcome.HasIndex(o => new { o.OrganizationId, o.StatedAt });
+
+        var task = modelBuilder.Entity<OutcomeTask>();
+        task.Property(t => t.Title).HasMaxLength(OutcomeTask.MaximumTitleLength);
+        task.Property(t => t.Check).HasMaxLength(OutcomeTask.MaximumCheckLength);
+        task.HasOne<Outcome>().WithMany().HasForeignKey(t => t.OutcomeId).OnDelete(DeleteBehavior.Restrict);
+        task.HasIndex(t => new { t.OutcomeId, t.Position }).IsUnique();
+
+        // No foreign key to the outcome: an agent may ask about one that does not exist, and that is kept too.
+        var request = modelBuilder.Entity<RecordedRequest>().ToTable("agent_requests");
+        request.Property(r => r.Action).HasConversion<string>().HasMaxLength(50);
+        // Not now(), which is when the transaction began: a request that waited its turn would sort too early.
+        request.Property(r => r.AnsweredAt).HasDefaultValueSql("clock_timestamp()");
+        request.HasIndex(r => new { r.OrganizationId, r.OutcomeId, r.AnsweredAt });
     }
 }
 

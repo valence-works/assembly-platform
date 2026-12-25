@@ -1,4 +1,5 @@
 using AssemblyPlatform.Data;
+using AssemblyPlatform.Organizations.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -34,7 +35,7 @@ internal static class AgentEndpoints
     private static async Task<Results<Ok<AgentResponse>, NotFound, ValidationProblem, Conflict>> AddAsync(
         [AsParameters] MemberAddress address,
         AddAgentRequest request,
-        [FromServices] OrganizationsDbContext database,
+        [FromServices] IOrganizationDirectory organizations,
         [FromServices] AddOnce addOnce,
         CancellationToken cancellationToken)
     {
@@ -48,10 +49,7 @@ internal static class AgentEndpoints
         }
 
         // A role of another organization is reported as missing, so its existence does not leak.
-        var roleExists = await database.Roles.AnyAsync(
-            role => role.Id == request.RoleId && role.OrganizationId == address.OrganizationId,
-            cancellationToken);
-        if (!roleExists)
+        if (!await organizations.HasRoleAsync(address.OrganizationId, request.RoleId, cancellationToken))
         {
             return TypedResults.NotFound();
         }

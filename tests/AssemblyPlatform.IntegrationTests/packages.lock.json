@@ -539,6 +539,18 @@
           "xunit.v3.runner.common": "[4.0.4]"
         }
       },
+      "assemblyplatform.authority": {
+        "type": "Project",
+        "dependencies": {
+          "AssemblyPlatform.Authority.Contracts": "[1.0.0, )",
+          "AssemblyPlatform.Data": "[1.0.0, )",
+          "AssemblyPlatform.Organizations.Contracts": "[1.0.0, )",
+          "CShells.AspNetCore.Abstractions": "[0.0.36, )"
+        }
+      },
+      "assemblyplatform.authority.contracts": {
+        "type": "Project"
+      },
       "assemblyplatform.data": {
         "type": "Project",
         "dependencies": {
@@ -549,6 +561,7 @@
       "assemblyplatform.host": {
         "type": "Project",
         "dependencies": {
+          "AssemblyPlatform.Authority": "[1.0.0, )",
           "AssemblyPlatform.Data": "[1.0.0, )",
           "AssemblyPlatform.Organizations": "[1.0.0, )",
           "AssemblyPlatform.Work": "[1.0.0, )",
@@ -570,10 +583,15 @@
       "assemblyplatform.work": {
         "type": "Project",
         "dependencies": {
+          "AssemblyPlatform.Authority.Contracts": "[1.0.0, )",
           "AssemblyPlatform.Data": "[1.0.0, )",
           "AssemblyPlatform.Organizations.Contracts": "[1.0.0, )",
+          "AssemblyPlatform.Work.Contracts": "[1.0.0, )",
           "CShells.AspNetCore.Abstractions": "[0.0.36, )"
         }
+      },
+      "assemblyplatform.work.contracts": {
+        "type": "Project"
       },
       "CShells.AspNetCore": {
         "type": "CentralTransitive",

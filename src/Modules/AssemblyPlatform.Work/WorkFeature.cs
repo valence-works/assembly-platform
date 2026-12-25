@@ -1,5 +1,6 @@
 using AssemblyPlatform.Data;
 using AssemblyPlatform.Data.Queue;
+using AssemblyPlatform.Work.Contracts;
 using CShells.AspNetCore.Features;
 using CShells.Features;
 using Microsoft.AspNetCore.Routing;
@@ -8,15 +9,20 @@ using Microsoft.Extensions.Hosting;
 
 namespace AssemblyPlatform.Work;
 
-[ShellFeature("Work", DependsOn = ["Organizations"])]
+[ShellFeature("Work", DependsOn = ["Organizations", "Authority"])]
 public sealed class WorkFeature : IWebShellFeature
 {
     public void ConfigureServices(IServiceCollection services) =>
         services
             .AddModuleDatabase<WorkDbContext>(WorkDbContext.Schema)
             .AddScoped<StateOutcome>()
+            .AddScoped<AgentRequests>()
+            .AddScoped<ITeamActions, TeamActions>()
             .AddScoped<IQueueHandler, HandOutcomeToLead>();
 
-    public void MapEndpoints(IEndpointRouteBuilder endpoints, IHostEnvironment? environment) =>
+    public void MapEndpoints(IEndpointRouteBuilder endpoints, IHostEnvironment? environment)
+    {
         OutcomeEndpoints.Map(endpoints);
+        ProgressEndpoints.Map(endpoints);
+    }
 }

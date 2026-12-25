@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using AssemblyPlatform.Authority;
 using AssemblyPlatform.Data;
 using AssemblyPlatform.Host;
 using AssemblyPlatform.Organizations;
@@ -30,9 +31,12 @@ if (command is null)
 builder.AddShells(shells =>
 {
     shells.ShareSingletonWithShells<NpgsqlDataSource>();
-    shells.WithAssemblies(typeof(OrganizationsFeature).Assembly, typeof(WorkFeature).Assembly);
+    shells.WithAssemblies(
+        typeof(OrganizationsFeature).Assembly,
+        typeof(AuthorityFeature).Assembly,
+        typeof(WorkFeature).Assembly);
     shells.AddShell(PlatformShell.Name, shell => shell
-        .WithFeatures("Organizations", "Work")
+        .WithFeatures("Organizations", "Authority", "Work")
         .WithConfiguration("WebRouting:Path", ""));
 });
 

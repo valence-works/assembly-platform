@@ -5,6 +5,8 @@
   <ItemGroup>
     <PackageReference Include="CShells.AspNetCore.Abstractions"/>
     <ProjectReference Include="../../AssemblyPlatform.Data/AssemblyPlatform.Data.csproj"/>
+    <ProjectReference Include="../AssemblyPlatform.Authority.Contracts/AssemblyPlatform.Authority.Contracts.csproj"/>
     <ProjectReference Include="../AssemblyPlatform.Organizations.Contracts/AssemblyPlatform.Organizations.Contracts.csproj"/>
+    <ProjectReference Include="../AssemblyPlatform.Work.Contracts/AssemblyPlatform.Work.Contracts.csproj"/>
   </ItemGroup>
 </Project>

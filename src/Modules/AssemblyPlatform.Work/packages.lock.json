@@ -63,6 +63,9 @@
         "resolved": "10.0.4",
         "contentHash": "m2VCpcU9MKD8lLxTn+YaNIRWd+Gz3y/9wIaM+2ifDF24xZ2Kvvjx4CDB2BIgobr1Gj6a/gsdmfz1sQ+kmd7liw=="
       },
+      "assemblyplatform.authority.contracts": {
+        "type": "Project"
+      },
       "assemblyplatform.data": {
         "type": "Project",
         "dependencies": {
@@ -71,6 +74,9 @@
         }
       },
       "assemblyplatform.organizations.contracts": {
+        "type": "Project"
+      },
+      "assemblyplatform.work.contracts": {
         "type": "Project"
       },
       "EFCore.NamingConventions": {
