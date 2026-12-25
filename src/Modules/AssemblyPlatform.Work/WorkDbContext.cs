@@ -10,6 +10,7 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
 
     public DbSet<Outcome> Outcomes => Set<Outcome>();
     public DbSet<OutcomeTask> Tasks => Set<OutcomeTask>();
+    public DbSet<Assignment> Assignments => Set<Assignment>();
     public DbSet<RecordedRequest> Requests => Set<RecordedRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -28,6 +29,14 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
         task.Property(t => t.Check).HasMaxLength(OutcomeTask.MaximumCheckLength);
         task.HasOne<Outcome>().WithMany().HasForeignKey(t => t.OutcomeId).OnDelete(DeleteBehavior.Restrict);
         task.HasIndex(t => new { t.OutcomeId, t.Position }).IsUnique();
+
+        var assignment = modelBuilder.Entity<Assignment>();
+        assignment.Property(a => a.State).HasConversion<string>().HasMaxLength(50);
+        assignment.Property(a => a.OfferedAt).HasDefaultValueSql("clock_timestamp()");
+        assignment.HasOne<OutcomeTask>().WithMany().HasForeignKey(a => a.TaskId).OnDelete(DeleteBehavior.Restrict);
+
+        // The database itself refuses a second agent on the same task.
+        assignment.HasIndex(a => a.TaskId).IsUnique().HasFilter("state <> 'Withdrawn'");
 
         // No foreign key to the outcome: an agent may ask about one that does not exist, and that is kept too.
         var request = modelBuilder.Entity<RecordedRequest>().ToTable("agent_requests");

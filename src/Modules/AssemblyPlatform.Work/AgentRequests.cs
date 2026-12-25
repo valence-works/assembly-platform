@@ -6,8 +6,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AssemblyPlatform.Work;
 
-/// <summary>What an agent wants to do to an outcome.</summary>
-internal sealed record AgentAction(Permission Permission, Guid OutcomeId, string Details);
+/// <summary>
+/// What an agent wants to do to an outcome, and the permission its role needs for it. That is null when
+/// the change itself checks who may ask.
+/// </summary>
+internal sealed record AgentAction(ActionKind Kind, Permission? Needs, Guid OutcomeId, string Details);
 
 /// <summary>Applies the rules that hold for every agent request, whatever it asks for.</summary>
 internal sealed class AgentRequests(
@@ -23,9 +26,15 @@ internal sealed class AgentRequests(
     public Task<ActionAnswer> AnswerAsync(
         AgentRequest request,
         AgentAction action,
-        Func<Outcome, string?> change,
-        CancellationToken cancellationToken) =>
-        transaction.RunExclusiveAsync(
+        Func<Outcome, Task<string?>> change,
+        CancellationToken cancellationToken)
+    {
+        if (action.Details.Length > RecordedRequest.MaximumDetailsLength)
+        {
+            return Task.FromResult(new ActionAnswer("This request is too large."));
+        }
+
+        return transaction.RunExclusiveAsync(
             request.Id,
             async () =>
             {
@@ -52,7 +61,7 @@ internal sealed class AgentRequests(
                     OrganizationId = agent.OrganizationId,
                     AgentId = request.AgentId,
                     OutcomeId = action.OutcomeId,
-                    Action = action.Permission,
+                    Action = action.Kind,
                     Details = action.Details,
                     Refusal = refusal,
                 });
@@ -60,27 +69,28 @@ internal sealed class AgentRequests(
                 return new ActionAnswer(refusal);
             },
             cancellationToken);
+    }
 
     private async Task<string?> TryAsync(
         AgentRole agent,
         AgentAction action,
-        Func<Outcome, string?> change,
+        Func<Outcome, Task<string?>> change,
         CancellationToken cancellationToken)
     {
-        if (!await permissions.AllowAsync(agent.RoleId, action.Permission, cancellationToken))
+        if (action.Needs is { } needed && !await permissions.AllowAsync(agent.RoleId, needed, cancellationToken))
         {
-            return $"This role does not have the permission {action.Permission}.";
+            return $"This role does not have the permission {needed}.";
         }
 
         var outcome = await database.Outcomes.SingleOrDefaultAsync(
             o => o.Id == action.OutcomeId && o.OrganizationId == agent.OrganizationId,
             cancellationToken);
-        return outcome is null ? "There is no such outcome." : change(outcome);
+        return outcome is null ? "There is no such outcome." : await change(outcome);
     }
 
     private static bool Repeats(RecordedRequest earlier, AgentRequest request, AgentAction action) =>
         earlier.AgentId == request.AgentId
         && earlier.OutcomeId == action.OutcomeId
-        && earlier.Action == action.Permission
+        && earlier.Action == action.Kind
         && earlier.Details == action.Details;
 }

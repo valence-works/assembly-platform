@@ -23,10 +23,50 @@ namespace AssemblyPlatform.Work.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("AssemblyPlatform.Work.Assignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AgentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agent_id");
+
+                    b.Property<Guid>("AssignedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assigned_by");
+
+                    b.Property<DateTimeOffset>("OfferedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("offered_at")
+                        .HasDefaultValueSql("clock_timestamp()");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("state");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("task_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_assignments");
+
+                    b.HasIndex("TaskId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_assignments_task_id")
+                        .HasFilter("state <> 'Withdrawn'");
+
+                    b.ToTable("assignments", "work");
+                });
+
             modelBuilder.Entity("AssemblyPlatform.Work.Outcome", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -70,7 +110,6 @@ namespace AssemblyPlatform.Work.Migrations
             modelBuilder.Entity("AssemblyPlatform.Work.OutcomeTask", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -107,7 +146,6 @@ namespace AssemblyPlatform.Work.Migrations
             modelBuilder.Entity("AssemblyPlatform.Work.RecordedRequest", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -151,6 +189,16 @@ namespace AssemblyPlatform.Work.Migrations
                         .HasDatabaseName("ix_agent_requests_organization_id_outcome_id_answered_at");
 
                     b.ToTable("agent_requests", "work");
+                });
+
+            modelBuilder.Entity("AssemblyPlatform.Work.Assignment", b =>
+                {
+                    b.HasOne("AssemblyPlatform.Work.OutcomeTask", null)
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_assignments_tasks_task_id");
                 });
 
             modelBuilder.Entity("AssemblyPlatform.Work.OutcomeTask", b =>

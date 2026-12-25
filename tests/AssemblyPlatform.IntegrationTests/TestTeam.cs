@@ -1,0 +1,89 @@
+using System.Net.Http.Json;
+using AssemblyPlatform.Host;
+using AssemblyPlatform.Work.Contracts;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AssemblyPlatform.IntegrationTests;
+
+/// <summary>An organization with one agent, its role, and an outcome that waits for a plan.</summary>
+internal sealed class TestTeam
+{
+    private static readonly TimeSpan WorkerDeadline = TimeSpan.FromSeconds(15);
+
+    private readonly PlatformFixture platform;
+    private readonly HttpClient client;
+
+    private TestTeam(PlatformFixture platform)
+    {
+        this.platform = platform;
+        client = platform.CreateClient();
+    }
+
+    public Guid Organization { get; } = Guid.NewGuid();
+    public Guid Outcome { get; } = Guid.NewGuid();
+    public Guid Role { get; private set; }
+    public Guid Agent { get; private set; }
+
+    private string Root => $"api/organizations/{Organization}";
+
+    /// <param name="platform">The running application.</param>
+    /// <param name="permissions">What the role of <see cref="Agent"/> may do.</param>
+    public static async Task<TestTeam> CreateAsync(PlatformFixture platform, params string[] permissions)
+    {
+        var team = new TestTeam(platform);
+        await team.PutAsync(team.Root, new { name = "Harbor" });
+        (team.Role, team.Agent) = await team.AddAgentAsync(permissions);
+        await team.PutAsync($"{team.Root}/outcomes/{team.Outcome}", new { statement = "Customers can export invoices" });
+        await team.WaitUntilOutcomeWaitsForPlanAsync();
+        return team;
+    }
+
+    /// <summary>Adds an agent in a new role of its own.</summary>
+    public async Task<(Guid Role, Guid Agent)> AddAgentAsync(params string[] permissions)
+    {
+        var role = Guid.NewGuid();
+        var agent = Guid.NewGuid();
+        await PutAsync($"{Root}/roles/{role}", new { name = "Role", instructions = "Do the work." });
+        await PutAsync($"{Root}/agents/{agent}", new { name = "Ada", roleId = role });
+        (await SetPermissionsAsync(role, permissions)).EnsureSuccessStatusCode();
+        return (role, agent);
+    }
+
+    public Task<HttpResponseMessage> SetPermissionsAsync(Guid role, params string[] permissions) =>
+        client.PutAsJsonAsync($"{Root}/roles/{role}/permissions", new { permissions });
+
+    /// <summary>Does what an agent would do, in a scope of its own like a separate request.</summary>
+    public async Task<ActionAnswer> ActAsync(Func<ITeamActions, Task<ActionAnswer>> action)
+    {
+        await using var scope = await platform.Services.GetRequiredService<PlatformShell>().BeginScopeAsync(default);
+        return await action(scope.ServiceProvider.GetRequiredService<ITeamActions>());
+    }
+
+    public Task<List<TaskView>> ListTasksAsync() => GetAsync<TaskView>($"{Root}/outcomes/{Outcome}/tasks");
+
+    public Task<List<RequestView>> ListRequestsAsync() =>
+        GetAsync<RequestView>($"{Root}/outcomes/{Outcome}/agent-requests");
+
+    private async Task WaitUntilOutcomeWaitsForPlanAsync()
+    {
+        var deadline = DateTime.UtcNow + WorkerDeadline;
+        while (Assert.Single(await GetAsync<OutcomeView>($"{Root}/outcomes")).State != "WaitingForPlan")
+        {
+            Assert.True(DateTime.UtcNow < deadline, "The worker did not pick up the outcome.");
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
+    }
+
+    private async Task PutAsync(string path, object body) =>
+        (await client.PutAsJsonAsync(path, body)).EnsureSuccessStatusCode();
+
+    private async Task<List<T>> GetAsync<T>(string path) => (await client.GetFromJsonAsync<List<T>>(path))!;
+
+    private sealed record OutcomeView(string State);
+}
+
+internal sealed record TaskView(Guid Id, string Title, string Check, AssignmentView? Assignment);
+
+internal sealed record AssignmentView(Guid AgentId, string State);
+
+internal sealed record RequestView(Guid AgentId, string Action, string? Refusal);

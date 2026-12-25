@@ -1,4 +1,3 @@
-using AssemblyPlatform.Authority.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -8,12 +7,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AssemblyPlatform.Work;
 
-internal sealed record TaskResponse(Guid Id, string Title, string Check);
+/// <summary>A task and its current handoff, which is null until the task is first offered to an agent.</summary>
+internal sealed record TaskResponse(Guid Id, string Title, string Check, AssignmentResponse? Assignment);
+
+internal sealed record AssignmentResponse(Guid AgentId, AssignmentState State);
 
 internal sealed record AgentRequestResponse(
     Guid Id,
     Guid AgentId,
-    Permission Action,
+    ActionKind Action,
     string? Refusal,
     DateTimeOffset AnsweredAt);
 
@@ -38,7 +40,14 @@ internal static class ProgressEndpoints
             .Where(task => task.OutcomeId == outcomeId)
             .Where(_ => database.Outcomes.Any(o => o.Id == outcomeId && o.OrganizationId == organizationId))
             .OrderBy(task => task.Position)
-            .Select(task => new TaskResponse(task.Id, task.Title, task.Check))
+            .Select(task => new TaskResponse(
+                task.Id,
+                task.Title,
+                task.Check,
+                database.Assignments
+                    .Where(a => a.TaskId == task.Id && a.State != AssignmentState.Withdrawn)
+                    .Select(a => new AssignmentResponse(a.AgentId, a.State))
+                    .SingleOrDefault()))
             .ToListAsync(cancellationToken));
 
     private static async Task<Ok<List<AgentRequestResponse>>> ListRequestsAsync(
