@@ -14,6 +14,7 @@ internal sealed record OutcomeResponse(
     Guid ProjectId,
     string Statement,
     OutcomeState State,
+    string? ResultCommit,
     DateTimeOffset StatedAt);
 
 internal sealed record StateOutcomeRequest(Guid ProjectId, string Statement);
@@ -35,13 +36,19 @@ internal static class OutcomeEndpoints
             .Where(outcome => outcome.OrganizationId == organizationId)
             .OrderByDescending(outcome => outcome.StatedAt)
             .Select(outcome => new OutcomeResponse(
-                outcome.Id, outcome.ProjectId, outcome.Statement, outcome.State, outcome.StatedAt))
+                outcome.Id,
+                outcome.ProjectId,
+                outcome.Statement,
+                outcome.State,
+                outcome.ResultCommit,
+                outcome.StatedAt))
             .ToListAsync(cancellationToken));
 
     /// <summary>The caller picks the id, so sending the same request twice states one outcome.</summary>
     private static async Task<Results<Accepted, NotFound, ValidationProblem, Conflict>> StateAsync(
         [AsParameters] OutcomeAddress address,
         StateOutcomeRequest request,
+        [FromServices] WorkDbContext database,
         [FromServices] IOrganizationDirectory organizations,
         [FromServices] StateOutcome stateOutcome,
         CancellationToken cancellationToken)
@@ -67,6 +74,7 @@ internal static class OutcomeEndpoints
                 OrganizationId = address.OrganizationId,
                 ProjectId = request.ProjectId,
                 Statement = statement,
+                Rules = await database.FindRulesAsync(address.OrganizationId, cancellationToken),
             },
             cancellationToken);
 

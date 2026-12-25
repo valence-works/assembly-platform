@@ -85,7 +85,9 @@ internal sealed class Submissions(WorkDbContext database)
         return null;
     }
 
+    /// <summary>When this was the last task to pass, the outcome goes to the founder.</summary>
     public async Task<string?> ApproveAsync(
+        Outcome outcome,
         TaskVersion version,
         Guid reviewerId,
         string approval,
@@ -109,8 +111,30 @@ internal sealed class Submissions(WorkDbContext database)
         }
 
         latest.Approve(reviewerId, approval);
+        if (!await HasOtherOpenTasksAsync(version, cancellationToken))
+        {
+            outcome.PresentResult(await FindNewestCommitAsync(outcome, cancellationToken));
+        }
+
         return null;
     }
+
+    private Task<bool> HasOtherOpenTasksAsync(TaskVersion version, CancellationToken cancellationToken) =>
+        database.Tasks.AnyAsync(
+            task => task.OutcomeId == version.OutcomeId
+                && task.Id != version.TaskId
+                && !database.Submissions.Any(submission =>
+                    submission.TaskId == task.Id && submission.State == SubmissionState.Approved),
+            cancellationToken);
+
+    /// <summary>Tasks build on each other, so the newest version of any of them holds them all.</summary>
+    private Task<string> FindNewestCommitAsync(Outcome outcome, CancellationToken cancellationToken) =>
+        (from submission in database.Submissions
+         join task in database.Tasks on submission.TaskId equals task.Id
+         where task.OutcomeId == outcome.Id
+         orderby submission.SubmittedAt descending
+         select submission.Commit)
+        .FirstAsync(cancellationToken);
 
     private async Task<string?> RefuseReviewAsync(
         Submission? latest,

@@ -7,7 +7,11 @@ const refreshInterval = 2000;
 const stateLabels: Record<Outcome["state"], string> = {
   Received: "Received",
   WaitingForPlan: "Waiting for a plan",
-  Planned: "Planned",
+  PlanProposed: "Plan waiting for your approval",
+  InProgress: "In progress",
+  Ready: "Ready for you to judge",
+  Accepted: "Accepted",
+  Rejected: "Rejected",
 };
 
 export function Outcomes({ organization }: { organization: Organization }) {

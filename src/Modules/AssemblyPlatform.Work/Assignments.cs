@@ -23,6 +23,11 @@ internal sealed class Assignments(
             return "There is no such task.";
         }
 
+        if (outcome.State != OutcomeState.InProgress)
+        {
+            return "The founder has not approved this plan yet.";
+        }
+
         var agent = await organizations.FindAgentAsync(agentId, cancellationToken);
         if (agent is null || !await organizations.WorksOnAsync(agent.TeamId, outcome.ProjectId, cancellationToken))
         {
