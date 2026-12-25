@@ -9,6 +9,7 @@ ASPNETCORE_ENVIRONMENT=Development dotnet run --no-build --no-launch-profile \
   --project src/AssemblyPlatform.Host -- describe-api "$PWD/artifacts/api.json"
 
 cd src/web
-[ -d node_modules ] || npm ci
+# npm writes this file on every install, so an older one means the dependencies changed since.
+[ node_modules/.package-lock.json -nt package-lock.json ] || npm ci
 npm run api
 npm run build

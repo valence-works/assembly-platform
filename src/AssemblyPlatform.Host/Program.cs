@@ -22,10 +22,6 @@ builder.Services.AddAssemblyData(
     builder.Configuration.GetConnectionString("Assembly")
     ?? throw new InvalidOperationException("Set the connection string 'Assembly'."));
 builder.Services.AddSingleton<PlatformShell>();
-if (command is null)
-{
-    builder.Services.AddHostedService<Dispatcher>();
-}
 
 builder.AddShells(shells =>
 {
@@ -35,6 +31,11 @@ builder.AddShells(shells =>
         .WithFeatures("Organizations", "Work")
         .WithConfiguration("WebRouting:Path", ""));
 });
+if (command is null)
+{
+    // After AddShells, because services stop in reverse order and the shells wait for a running step.
+    builder.Services.AddHostedService<Dispatcher>();
+}
 
 var app = builder.Build();
 app.UseDefaultFiles();
