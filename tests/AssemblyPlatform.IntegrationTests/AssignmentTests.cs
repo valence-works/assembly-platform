@@ -1,3 +1,4 @@
+using AssemblyPlatform.Work;
 using AssemblyPlatform.Work.Contracts;
 
 namespace AssemblyPlatform.IntegrationTests;

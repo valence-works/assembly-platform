@@ -14,9 +14,18 @@ public interface IOrganizationDirectory
 
     Task<bool> HasRoleAsync(Guid organizationId, Guid roleId, CancellationToken cancellationToken);
 
+    /// <summary>The agent that plans and hands out this project's work, or null when nobody was picked.</summary>
+    Task<Guid?> FindLeadAsync(Guid projectId, CancellationToken cancellationToken);
+
+    /// <summary>The agents of the team that works on this project, by name.</summary>
+    Task<List<TeamAgent>> ListAgentsAsync(Guid projectId, CancellationToken cancellationToken);
+
     /// <summary>Returns null when there is no such agent.</summary>
     Task<AgentRole?> FindAgentAsync(Guid agentId, CancellationToken cancellationToken);
 }
+
+/// <summary>One agent of a team.</summary>
+public sealed record TeamAgent(Guid Id, string Name, Guid RoleId);
 
 /// <summary>Where an agent works and which role it fills.</summary>
 public sealed record AgentRole(Guid OrganizationId, Guid TeamId, Guid RoleId);

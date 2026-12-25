@@ -1,9 +1,14 @@
 using AssemblyPlatform.Data;
+using AssemblyPlatform.Data.Queue;
 using Microsoft.EntityFrameworkCore;
 
 namespace AssemblyPlatform.Work;
 
-internal sealed class DecideOutcome(WorkDbContext database, DatabaseTransaction transaction, History history)
+internal sealed class DecideOutcome(
+    WorkDbContext database,
+    DatabaseTransaction transaction,
+    WorkQueue queue,
+    History history)
 {
     /// <summary>Returns why nothing changed, or null when the decision holds.</summary>
     public Task<string?> RunAsync(Decision decision, CancellationToken cancellationToken) =>
@@ -36,6 +41,7 @@ internal sealed class DecideOutcome(WorkDbContext database, DatabaseTransaction 
                 database.Add(decision);
                 history.AddDecision(outcome, decision);
                 await database.SaveChangesAsync(cancellationToken);
+                await queue.EnqueueAsync(AdvanceOutcome.StepKind, outcome.Id, cancellationToken);
                 return null;
             },
             cancellationToken);

@@ -4,12 +4,17 @@ using AssemblyPlatform.Work.Contracts;
 
 namespace AssemblyPlatform.Work;
 
+/// <summary>
+/// Everything an agent can do, once its session is known. Every request is checked against the agent's role and kept,
+/// whether it was accepted or refused. Three refusals are not kept: an unknown agent, an id that was
+/// already used for something else, and a request that is too large.
+/// </summary>
 internal sealed class TeamActions(
     AgentRequests requests,
     Plans plans,
     Assignments assignments,
     Submissions submissions,
-    Questions questions) : ITeamActions
+    Questions questions)
 {
     public Task<ActionAnswer> PlanAsync(
         AgentRequest request,

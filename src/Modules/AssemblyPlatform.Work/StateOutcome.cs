@@ -25,7 +25,7 @@ internal sealed class StateOutcome(
                 database.Add(outcome);
                 history.AddWithoutAgent(outcome, HistoryKind.OutcomeStated, outcome.Statement);
                 await database.SaveChangesAsync(cancellationToken);
-                await queue.EnqueueAsync(HandOutcomeToLead.StepKind, outcome.Id, cancellationToken);
+                await queue.EnqueueAsync(AdvanceOutcome.StepKind, outcome.Id, cancellationToken);
                 return outcome;
             },
             cancellationToken);

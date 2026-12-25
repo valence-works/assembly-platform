@@ -19,6 +19,9 @@ internal sealed class Outcome
     /// <summary>Counts the plans, so that an answer to an earlier one is not taken for this one.</summary>
     public int PlanNumber { get; private set; }
 
+    /// <summary>What keeps this outcome from moving, for the founder to solve. Null when nothing does.</summary>
+    public string? Obstacle { get; set; }
+
     public bool IsClosed => State is OutcomeState.Accepted or OutcomeState.Rejected;
 
     /// <summary>Safe to repeat: only a newly received outcome moves.</summary>

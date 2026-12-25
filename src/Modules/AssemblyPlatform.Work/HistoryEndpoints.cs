@@ -15,6 +15,7 @@ internal sealed record HistoryResponse(
     HistoryKind Kind,
     Guid? AgentId,
     string? Text,
+    ActionKind? Refused,
     DateTimeOffset HappenedAt);
 
 internal static class HistoryEndpoints
@@ -42,7 +43,7 @@ internal static class HistoryEndpoints
                 .Where(_ => database.Outcomes.Any(o => o.Id == outcomeId && o.OrganizationId == organizationId)))
             .ToListAsync(cancellationToken));
 
-    /// <summary>What the founder and the lead said to each other, without what agents do among themselves.</summary>
+    /// <summary>What concerns the founder, without what agents do among themselves.</summary>
     private static async Task<Results<Ok<List<HistoryResponse>>, NotFound>> ListConversationAsync(
         Guid organizationId,
         Guid projectId,
@@ -67,5 +68,6 @@ internal static class HistoryEndpoints
                 entry.Kind,
                 entry.AgentId,
                 entry.Text,
+                entry.Refused,
                 entry.HappenedAt));
 }

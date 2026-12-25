@@ -1,6 +1,9 @@
 using System.Net.Http.Json;
+using AssemblyPlatform.Data.Queue;
 using AssemblyPlatform.Host;
+using AssemblyPlatform.Work;
 using AssemblyPlatform.Work.Contracts;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AssemblyPlatform.IntegrationTests;
@@ -33,6 +36,28 @@ internal sealed class TestTeam
 
     public static async Task<TestTeam> CreateAsync(PlatformFixture platform, string[] permissions, object? rules)
     {
+        var team = await CreateOrganizationAsync(platform, permissions, rules);
+        await team.StateOutcomeAsync();
+        return team;
+    }
+
+    /// <summary>As above, with <see cref="Agent"/> as the lead that Assembly puts to work.</summary>
+    public static async Task<TestTeam> CreateLedAsync(
+        PlatformFixture platform,
+        object? rules,
+        params string[] permissions)
+    {
+        var team = await CreateOrganizationAsync(platform, permissions, rules);
+        await team.PickLeadAsync(team.Agent);
+        await team.StateOutcomeAsync();
+        return team;
+    }
+
+    private static async Task<TestTeam> CreateOrganizationAsync(
+        PlatformFixture platform,
+        string[] permissions,
+        object? rules)
+    {
         var team = new TestTeam(platform);
         await team.PutAsync(team.Root, new { name = "Harbor" });
         if (rules is not null)
@@ -41,9 +66,15 @@ internal sealed class TestTeam
         }
 
         (team.Role, team.Agent) = await team.AddAgentAsync(permissions);
-        await team.PutAsync($"{team.Root}/outcomes/{team.Outcome}", new { projectId = team.Organization, statement = "Customers can export invoices" });
-        await team.WaitUntilOutcomeWaitsForPlanAsync();
         return team;
+    }
+
+    private async Task StateOutcomeAsync()
+    {
+        await PutAsync(
+            $"{Root}/outcomes/{Outcome}",
+            new { projectId = Organization, statement = "Customers can export invoices" });
+        await WaitUntilOutcomeWaitsForPlanAsync();
     }
 
     /// <summary>Adds an agent in a new role of its own. The organization's first team shares its id.</summary>
@@ -101,12 +132,54 @@ internal sealed class TestTeam
     public Task<List<HistoryView>> ListConversationAsync() =>
         GetAsync<HistoryView>($"{Root}/projects/{Organization}/conversation");
 
-    /// <summary>Does what an agent would do, in a scope of its own like a separate request.</summary>
-    public async Task<ActionAnswer> ActAsync(Func<ITeamActions, Task<ActionAnswer>> action)
+    /// <param name="agent">Leads the organization's first team, which shares its id.</param>
+    public Task PickLeadAsync(Guid agent) => PutAsync($"{Root}/teams/{Organization}/lead", new { agentId = agent });
+
+    public Task<List<SessionView>> ListSessionsAsync() =>
+        GetAsync<SessionView>($"{Root}/outcomes/{Outcome}/sessions");
+
+    /// <summary>Waits until the worker has put an agent to work, and returns its session.</summary>
+    public async Task<SessionView> WaitForSessionAsync(string purpose, int number = 1)
     {
-        await using var scope = await platform.Services.GetRequiredService<PlatformShell>().BeginScopeAsync(default);
-        return await action(scope.ServiceProvider.GetRequiredService<ITeamActions>());
+        var deadline = DateTime.UtcNow + WorkerDeadline;
+        while (true)
+        {
+            var sessions = (await ListSessionsAsync()).FindAll(session => session.Purpose == purpose);
+            if (sessions.Count >= number)
+            {
+                return sessions[number - 1];
+            }
+
+            Assert.True(DateTime.UtcNow < deadline, $"There is no session {number} to {purpose}.");
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
     }
+
+    /// <summary>Lets the worker finish everything it was asked to do.</summary>
+    public async Task WaitForWorkerAsync()
+    {
+        var deadline = DateTime.UtcNow + WorkerDeadline;
+        while (await UseAsync<QueueDbContext, bool>(queue => queue.Items.AnyAsync(item => item.SubjectId == Outcome)))
+        {
+            Assert.True(DateTime.UtcNow < deadline, "The worker did not finish.");
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
+    }
+
+    /// <summary>Does what an agent would do, in a scope of its own like a separate request.</summary>
+    public Task<ActionAnswer> ActAsync(Func<TeamActions, Task<ActionAnswer>> action) => UseAsync(action);
+
+    /// <summary>Does what an agent would do from its session.</summary>
+    public Task<ActionAnswer> ActAsync(SessionView session, Func<ISessionActions, SessionRequest, Task<ActionAnswer>> action) =>
+        UseAsync<ISessionActions, ActionAnswer>(actions =>
+            action(actions, new SessionRequest(Guid.NewGuid(), session.Id)));
+
+    public Task EndSessionAsync(SessionView session, string? problem = null) =>
+        UseAsync<IAgentSessions, bool>(async sessions =>
+        {
+            await sessions.EndAsync(session.Id, problem, default);
+            return true;
+        });
 
     /// <summary>Lets <see cref="Agent"/> plan the outcome as a single task, which the founder approves.</summary>
     public async Task<Guid> StartOneTaskAsync()
@@ -145,19 +218,28 @@ internal sealed class TestTeam
         }
     }
 
+    private async Task<TResult> UseAsync<TService, TResult>(Func<TService, Task<TResult>> action)
+        where TService : notnull
+    {
+        await using var scope = await platform.Services.GetRequiredService<PlatformShell>().BeginScopeAsync(default);
+        return await action(scope.ServiceProvider.GetRequiredService<TService>());
+    }
+
     private async Task PutAsync(string path, object body) =>
         (await client.PutAsJsonAsync(path, body)).EnsureSuccessStatusCode();
 
     private async Task<List<T>> GetAsync<T>(string path) => (await client.GetFromJsonAsync<List<T>>(path))!;
 }
 
-internal sealed record OutcomeView(string State, int PlanNumber, string? ResultCommit);
+internal sealed record OutcomeView(string State, int PlanNumber, string? ResultCommit, string? Obstacle);
 
 internal sealed record DecisionView(string Kind, string? Words, string? Commit);
 
 internal sealed record QuestionView(Guid Id, Guid AgentId, string Text, string? Answer);
 
 internal sealed record HistoryView(string Kind, Guid? AgentId, string? Text);
+
+internal sealed record SessionView(Guid Id, Guid AgentId, string Purpose, Guid? TaskId, string State, string? Problem);
 
 internal sealed record TaskView(Guid Id, string Title, string Check, AssignmentView? Assignment);
 

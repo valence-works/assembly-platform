@@ -7,8 +7,54 @@ namespace AssemblyPlatform.Data;
 /// <summary>Runs one operation across all modules in one transaction.</summary>
 public sealed class DatabaseTransaction(DatabaseConnection connection, IEnumerable<ModuleDbContext> contexts)
 {
-    /// <summary>Commits when <paramref name="operation"/> returns and rolls back when it throws.</summary>
+    private bool isRunning;
+
+    /// <summary>
+    /// Commits when <paramref name="operation"/> returns and rolls back when it throws. Inside another
+    /// operation it becomes part of that one, so an exception from it must not be caught there.
+    /// </summary>
     public async Task<T> RunAsync<T>(Func<Task<T>> operation, CancellationToken cancellationToken)
+    {
+        if (isRunning)
+        {
+            return await operation();
+        }
+
+        isRunning = true;
+        try
+        {
+            return await RunNewAsync(operation, cancellationToken);
+        }
+        finally
+        {
+            isRunning = false;
+        }
+    }
+
+    /// <summary>As <see cref="RunAsync{T}"/>, but operations with the same id wait for each other.</summary>
+    public Task<T> RunExclusiveAsync<T>(Guid id, Func<Task<T>> operation, CancellationToken cancellationToken) =>
+        RunAsync(
+            async () =>
+            {
+                await LockAsync(id, cancellationToken);
+                return await operation();
+            },
+            cancellationToken);
+
+    /// <summary>
+    /// Makes operations with the same id wait for each other until the transaction ends. Code that needs
+    /// two locks must always take them in the same order.
+    /// </summary>
+    public async Task LockAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(
+            "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+            connection.Value);
+        command.Parameters.AddWithValue(id.ToString());
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private async Task<T> RunNewAsync<T>(Func<Task<T>> operation, CancellationToken cancellationToken)
     {
         if (connection.Value.State != ConnectionState.Open)
         {
@@ -34,29 +80,6 @@ public sealed class DatabaseTransaction(DatabaseConnection connection, IEnumerab
         {
             await EnlistAsync(null, CancellationToken.None);
         }
-    }
-
-    /// <summary>As <see cref="RunAsync{T}"/>, but operations with the same id wait for each other.</summary>
-    public Task<T> RunExclusiveAsync<T>(Guid id, Func<Task<T>> operation, CancellationToken cancellationToken) =>
-        RunAsync(
-            async () =>
-            {
-                await LockAsync(id, cancellationToken);
-                return await operation();
-            },
-            cancellationToken);
-
-    /// <summary>
-    /// Makes operations with the same id wait for each other until the transaction ends. Code that needs
-    /// two locks must always take them in the same order.
-    /// </summary>
-    public async Task LockAsync(Guid id, CancellationToken cancellationToken)
-    {
-        await using var command = new NpgsqlCommand(
-            "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-            connection.Value);
-        command.Parameters.AddWithValue(id.ToString());
-        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     /// <summary>

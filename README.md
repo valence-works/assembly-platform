@@ -3,10 +3,9 @@
 Run an organization with people and AI agents. State an outcome in your own words, and a team of
 agents plans it, builds it and reviews it, coming to you only for decisions that are yours.
 
-**Early development.** Today you can create an organization and state an outcome, which then waits
-for a plan. Through the API only, you can add projects, and teams with roles,
-permissions and agents. The rules for planning, handing out, submitting
-and reviewing work are in place, but no agent runs yet to use them.
+**Early development.** Today you can create an organization and state an outcome. Through the API only,
+you can add projects and teams, answer plans, questions and results, and read the history. Assembly
+decides which agent works next, but no agent runs yet to do that work.
 There is no sign-in either, so only run it on your own machine.
 
 ## Run it

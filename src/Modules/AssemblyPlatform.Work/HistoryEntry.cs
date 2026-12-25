@@ -20,6 +20,9 @@ internal sealed class HistoryEntry
     /// <summary>What the agent or founder wrote, or why Assembly refused.</summary>
     public required string? Text { get; init; }
 
+    /// <summary>What an agent tried when Assembly refused.</summary>
+    public required ActionKind? Refused { get; init; }
+
     public DateTimeOffset HappenedAt { get; init; }
 }
 

@@ -13,6 +13,7 @@ internal sealed class History(WorkDbContext database)
             Kind = refusal is null ? KindOf(action.Kind) : HistoryKind.ActionRefused,
             AgentId = agentId,
             Text = refusal ?? action.Text,
+            Refused = refusal is null ? null : action.Kind,
         });
 
         // Only the approval of the last open task makes the result ready.
@@ -35,6 +36,7 @@ internal sealed class History(WorkDbContext database)
             Kind = kind,
             AgentId = null,
             Text = text,
+            Refused = null,
         });
 
     public void AddNote(Note note) =>
@@ -46,6 +48,7 @@ internal sealed class History(WorkDbContext database)
             Kind = HistoryKind.NoteWritten,
             AgentId = null,
             Text = note.Text,
+            Refused = null,
         });
 
     private static HistoryKind KindOf(ActionKind action) => action switch

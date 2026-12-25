@@ -1,9 +1,14 @@
 using AssemblyPlatform.Data;
+using AssemblyPlatform.Data.Queue;
 using Microsoft.EntityFrameworkCore;
 
 namespace AssemblyPlatform.Work;
 
-internal sealed class Questions(WorkDbContext database, DatabaseTransaction transaction, History history)
+internal sealed class Questions(
+    WorkDbContext database,
+    DatabaseTransaction transaction,
+    WorkQueue queue,
+    History history)
 {
     /// <summary>One question at a time, so the founder always knows what an answer is about.</summary>
     public async Task<string?> AskAsync(
@@ -53,6 +58,7 @@ internal sealed class Questions(WorkDbContext database, DatabaseTransaction tran
                 }
 
                 await database.SaveChangesAsync(cancellationToken);
+                await queue.EnqueueAsync(AdvanceOutcome.StepKind, outcome.Id, cancellationToken);
                 return true;
             },
             cancellationToken);
