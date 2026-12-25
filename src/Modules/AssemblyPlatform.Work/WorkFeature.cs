@@ -17,6 +17,7 @@ public sealed class WorkFeature : IWebShellFeature
             .AddModuleDatabase<WorkDbContext>(WorkDbContext.Schema)
             .AddScoped<StateOutcome>()
             .AddScoped<AgentRequests>()
+            .AddScoped<Assignments>()
             .AddScoped<ITeamActions, TeamActions>()
             .AddScoped<IQueueHandler, HandOutcomeToLead>();
 

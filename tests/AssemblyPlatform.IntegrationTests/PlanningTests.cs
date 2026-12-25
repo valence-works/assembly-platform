@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using AssemblyPlatform.Authority.Contracts;
 using AssemblyPlatform.Data;
 using AssemblyPlatform.Host;
@@ -11,26 +10,22 @@ namespace AssemblyPlatform.IntegrationTests;
 /// <summary>A lead splits an outcome into tasks, and Assembly refuses whatever the lead may not do.</summary>
 public sealed class PlanningTests(PlatformFixture platform) : IClassFixture<PlatformFixture>
 {
-    private static readonly TimeSpan WorkerDeadline = TimeSpan.FromSeconds(15);
-
     private static readonly PlannedTask[] Tasks =
     [
         new("Add an export button", "The button is on the invoice page"),
         new("Write the file", "The file opens in Excel"),
     ];
 
-    private readonly HttpClient client = platform.CreateClient();
-
     [Fact]
     public async Task A_lead_plans_an_outcome()
     {
         var team = await CreateTeamAsync("Plan");
 
-        var answer = await PlanAsync(new AgentRequest(Guid.NewGuid(), team.Agent), team.Outcome, Tasks);
+        var answer = await PlanAsync(team, new AgentRequest(Guid.NewGuid(), team.Agent), team.Outcome, Tasks);
 
         Assert.True(answer.Accepted, answer.Refusal);
-        Assert.Equal(Tasks, await ListTasksAsync(team));
-        Assert.Null(Assert.Single(await ListRequestsAsync(team)).Refusal);
+        Assert.Equal(Tasks, await ListPlanAsync(team));
+        Assert.Null(Assert.Single(await team.ListRequestsAsync()).Refusal);
     }
 
     [Fact]
@@ -40,11 +35,11 @@ public sealed class PlanningTests(PlatformFixture platform) : IClassFixture<Plat
         var request = new AgentRequest(Guid.NewGuid(), team.Agent);
 
         var answers = await Task.WhenAll(
-            Enumerable.Range(0, 8).Select(_ => PlanAsync(request, team.Outcome, Tasks)));
+            Enumerable.Range(0, 8).Select(_ => PlanAsync(team, request, team.Outcome, Tasks)));
 
         Assert.All(answers, answer => Assert.True(answer.Accepted, answer.Refusal));
-        Assert.Equal(Tasks, await ListTasksAsync(team));
-        Assert.Single(await ListRequestsAsync(team));
+        Assert.Equal(Tasks, await ListPlanAsync(team));
+        Assert.Single(await team.ListRequestsAsync());
     }
 
     [Fact]
@@ -53,10 +48,10 @@ public sealed class PlanningTests(PlatformFixture platform) : IClassFixture<Plat
         var team = await CreateTeamAsync("Plan");
 
         var answers = await Task.WhenAll(Tasks.Select(task =>
-            PlanAsync(new AgentRequest(Guid.NewGuid(), team.Agent), team.Outcome, task)));
+            PlanAsync(team, new AgentRequest(Guid.NewGuid(), team.Agent), team.Outcome, task)));
 
         Assert.Single(answers, answer => answer.Accepted);
-        Assert.Single(await ListTasksAsync(team));
+        Assert.Single(await ListPlanAsync(team));
     }
 
     [Fact]
@@ -64,11 +59,11 @@ public sealed class PlanningTests(PlatformFixture platform) : IClassFixture<Plat
     {
         var team = await CreateTeamAsync("Submit", "ApproveReview");
 
-        var answer = await PlanAsync(new AgentRequest(Guid.NewGuid(), team.Agent), team.Outcome, Tasks);
+        var answer = await PlanAsync(team, new AgentRequest(Guid.NewGuid(), team.Agent), team.Outcome, Tasks);
 
         Assert.Equal("This role does not have the permission Plan.", answer.Refusal);
-        Assert.Empty(await ListTasksAsync(team));
-        var attempt = Assert.Single(await ListRequestsAsync(team));
+        Assert.Empty(await ListPlanAsync(team));
+        var attempt = Assert.Single(await team.ListRequestsAsync());
         Assert.Equal((team.Agent, "Plan", answer.Refusal), (attempt.AgentId, attempt.Action, attempt.Refusal));
     }
 
@@ -76,9 +71,9 @@ public sealed class PlanningTests(PlatformFixture platform) : IClassFixture<Plat
     public async Task A_permission_that_was_taken_away_no_longer_counts()
     {
         var team = await CreateTeamAsync("Plan");
-        await SetPermissionsAsync(team.Organization, team.Role);
+        await team.SetPermissionsAsync(team.Role);
 
-        var answer = await PlanAsync(new AgentRequest(Guid.NewGuid(), team.Agent), team.Outcome, Tasks);
+        var answer = await PlanAsync(team, new AgentRequest(Guid.NewGuid(), team.Agent), team.Outcome, Tasks);
 
         Assert.False(answer.Accepted);
     }
@@ -89,11 +84,11 @@ public sealed class PlanningTests(PlatformFixture platform) : IClassFixture<Plat
         var team = await CreateTeamAsync("Plan");
         var otherTeam = await CreateTeamAsync("Plan");
 
-        var answer = await PlanAsync(new AgentRequest(Guid.NewGuid(), team.Agent), otherTeam.Outcome, Tasks);
+        var answer = await PlanAsync(team, new AgentRequest(Guid.NewGuid(), team.Agent), otherTeam.Outcome, Tasks);
 
         Assert.Equal("There is no such outcome.", answer.Refusal);
-        Assert.Empty(await ListTasksAsync(otherTeam));
-        Assert.Empty(await ListRequestsAsync(otherTeam));
+        Assert.Empty(await ListPlanAsync(otherTeam));
+        Assert.Empty(await otherTeam.ListRequestsAsync());
     }
 
     [Fact]
@@ -101,12 +96,12 @@ public sealed class PlanningTests(PlatformFixture platform) : IClassFixture<Plat
     {
         var team = await CreateTeamAsync("Plan");
         var request = new AgentRequest(Guid.NewGuid(), team.Agent);
-        await PlanAsync(request, team.Outcome, Tasks);
+        await PlanAsync(team, request, team.Outcome, Tasks);
 
-        var answer = await PlanAsync(request, team.Outcome, Tasks[0]);
+        var answer = await PlanAsync(team, request, team.Outcome, Tasks[0]);
 
         Assert.Equal("This request id was already used for something else.", answer.Refusal);
-        Assert.Equal(Tasks, await ListTasksAsync(team));
+        Assert.Equal(Tasks, await ListPlanAsync(team));
     }
 
     [Fact]
@@ -116,8 +111,8 @@ public sealed class PlanningTests(PlatformFixture platform) : IClassFixture<Plat
         var request = new AgentRequest(Guid.NewGuid(), team.Agent);
 
         var answers = await Task.WhenAll(
-            PlanAsync(request, team.Outcome, Tasks),
-            PlanAsync(request, Guid.NewGuid(), Tasks));
+            PlanAsync(team, request, team.Outcome, Tasks),
+            PlanAsync(team, request, Guid.NewGuid(), Tasks));
 
         Assert.Single(answers, answer => answer.Refusal == "This request id was already used for something else.");
     }
@@ -132,7 +127,7 @@ public sealed class PlanningTests(PlatformFixture platform) : IClassFixture<Plat
         for (var attempt = 0; attempt < 100; attempt++)
         {
             // The outcome does not exist, so the only way to get another refusal is to lose the permission.
-            var answer = await PlanAsync(new AgentRequest(Guid.NewGuid(), team.Agent), Guid.NewGuid(), Tasks);
+            var answer = await PlanAsync(team, new AgentRequest(Guid.NewGuid(), team.Agent), Guid.NewGuid(), Tasks);
             Assert.Equal("There is no such outcome.", answer.Refusal);
         }
 
@@ -143,7 +138,7 @@ public sealed class PlanningTests(PlatformFixture platform) : IClassFixture<Plat
         {
             while (!finished.IsCancellationRequested)
             {
-                await SetPermissionsAsync(team.Organization, team.Role, "Plan");
+                await team.SetPermissionsAsync(team.Role, "Plan");
             }
         }
     }
@@ -160,7 +155,7 @@ public sealed class PlanningTests(PlatformFixture platform) : IClassFixture<Plat
             async () =>
             {
                 Assert.True(await permissions.AllowAsync(team.Role, Permission.Plan, default));
-                takingAway = SetPermissionsAsync(team.Organization, team.Role);
+                takingAway = team.SetPermissionsAsync(team.Role);
                 await Task.Delay(300, TestContext.Current.CancellationToken);
                 Assert.False(takingAway.IsCompleted);
                 return true;
@@ -177,7 +172,7 @@ public sealed class PlanningTests(PlatformFixture platform) : IClassFixture<Plat
     {
         var team = await CreateTeamAsync("Plan");
 
-        var response = await SetPermissionsAsync(team.Organization, team.Role, permission);
+        var response = await team.SetPermissionsAsync(team.Role, permission);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -192,11 +187,23 @@ public sealed class PlanningTests(PlatformFixture platform) : IClassFixture<Plat
         var team = await CreateTeamAsync("Plan");
         var unusable = Enumerable.Repeat(new PlannedTask("Write the file", check), count).ToArray();
 
-        var refused = await PlanAsync(new AgentRequest(Guid.NewGuid(), team.Agent), team.Outcome, unusable);
-        var corrected = await PlanAsync(new AgentRequest(Guid.NewGuid(), team.Agent), team.Outcome, Tasks);
+        var refused = await PlanAsync(team, new AgentRequest(Guid.NewGuid(), team.Agent), team.Outcome, unusable);
+        var corrected = await PlanAsync(team, new AgentRequest(Guid.NewGuid(), team.Agent), team.Outcome, Tasks);
 
         Assert.False(refused.Accepted);
         Assert.True(corrected.Accepted, corrected.Refusal);
+    }
+
+    [Fact]
+    public async Task A_request_that_is_too_large_is_refused_and_not_kept()
+    {
+        var team = await CreateTeamAsync("Plan");
+        var huge = new PlannedTask("Write the file", new string('a', 300_000));
+
+        var answer = await PlanAsync(team, new AgentRequest(Guid.NewGuid(), team.Agent), team.Outcome, huge);
+
+        Assert.Equal("This request is too large.", answer.Refusal);
+        Assert.Empty(await team.ListRequestsAsync());
     }
 
     [Fact]
@@ -205,59 +212,21 @@ public sealed class PlanningTests(PlatformFixture platform) : IClassFixture<Plat
         var team = await CreateTeamAsync("Plan");
         var otherTeam = await CreateTeamAsync("Plan");
 
-        var response = await SetPermissionsAsync(otherTeam.Organization, team.Role, "ApproveReview");
+        var response = await otherTeam.SetPermissionsAsync(team.Role, "ApproveReview");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    private async Task<ActionAnswer> PlanAsync(AgentRequest request, Guid outcome, params PlannedTask[] tasks)
-    {
-        await using var scope = await platform.Services.GetRequiredService<PlatformShell>().BeginScopeAsync(default);
-        return await scope.ServiceProvider.GetRequiredService<ITeamActions>()
-            .PlanAsync(request, outcome, tasks, default);
-    }
+    private Task<TestTeam> CreateTeamAsync(params string[] permissions) =>
+        TestTeam.CreateAsync(platform, permissions);
 
-    /// <summary>One agent in a role with these permissions, and an outcome that waits for a plan.</summary>
-    private async Task<Team> CreateTeamAsync(params string[] permissions)
-    {
-        var team = new Team(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        var root = $"api/organizations/{team.Organization}";
-        await PutAsync(root, new { name = "Harbor" });
-        await PutAsync($"{root}/roles/{team.Role}", new { name = "Lead", instructions = "Plan the work." });
-        await PutAsync($"{root}/agents/{team.Agent}", new { name = "Ada", roleId = team.Role });
-        await PutAsync($"{root}/outcomes/{team.Outcome}", new { statement = "Customers can export invoices" });
-        (await SetPermissionsAsync(team.Organization, team.Role, permissions)).EnsureSuccessStatusCode();
-        await WaitUntilOutcomeWaitsForPlanAsync(root);
-        return team;
-    }
+    private static Task<ActionAnswer> PlanAsync(
+        TestTeam team,
+        AgentRequest request,
+        Guid outcome,
+        params PlannedTask[] tasks) =>
+        team.ActAsync(actions => actions.PlanAsync(request, outcome, tasks, default));
 
-    private async Task WaitUntilOutcomeWaitsForPlanAsync(string root)
-    {
-        var deadline = DateTime.UtcNow + WorkerDeadline;
-        while (Assert.Single(await GetAsync<OutcomeView>($"{root}/outcomes")).State != "WaitingForPlan")
-        {
-            Assert.True(DateTime.UtcNow < deadline, "The worker did not pick up the outcome.");
-            await Task.Delay(50, TestContext.Current.CancellationToken);
-        }
-    }
-
-    private Task<HttpResponseMessage> SetPermissionsAsync(Guid organization, Guid role, params string[] permissions) =>
-        client.PutAsJsonAsync($"api/organizations/{organization}/roles/{role}/permissions", new { permissions });
-
-    private async Task PutAsync(string path, object body) =>
-        (await client.PutAsJsonAsync(path, body)).EnsureSuccessStatusCode();
-
-    private Task<List<PlannedTask>> ListTasksAsync(Team team) =>
-        GetAsync<PlannedTask>($"api/organizations/{team.Organization}/outcomes/{team.Outcome}/tasks");
-
-    private Task<List<RequestView>> ListRequestsAsync(Team team) =>
-        GetAsync<RequestView>($"api/organizations/{team.Organization}/outcomes/{team.Outcome}/agent-requests");
-
-    private async Task<List<T>> GetAsync<T>(string path) => (await client.GetFromJsonAsync<List<T>>(path))!;
-
-    private sealed record Team(Guid Organization, Guid Role, Guid Agent, Guid Outcome);
-
-    private sealed record OutcomeView(string State);
-
-    private sealed record RequestView(Guid AgentId, string Action, string? Refusal);
+    private static async Task<IEnumerable<PlannedTask>> ListPlanAsync(TestTeam team) =>
+        (await team.ListTasksAsync()).Select(task => new PlannedTask(task.Title, task.Check));
 }

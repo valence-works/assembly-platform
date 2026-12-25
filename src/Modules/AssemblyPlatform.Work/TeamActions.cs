@@ -5,7 +5,7 @@ using AssemblyPlatform.Work.Contracts;
 
 namespace AssemblyPlatform.Work;
 
-internal sealed class TeamActions(WorkDbContext database, AgentRequests requests) : ITeamActions
+internal sealed class TeamActions(WorkDbContext database, AgentRequests requests, Assignments assignments) : ITeamActions
 {
     private const int MaximumTasks = 20;
 
@@ -16,8 +16,39 @@ internal sealed class TeamActions(WorkDbContext database, AgentRequests requests
         CancellationToken cancellationToken) =>
         requests.AnswerAsync(
             request,
-            new AgentAction(Permission.Plan, outcomeId, JsonSerializer.Serialize(tasks)),
-            outcome => Plan(outcome, tasks),
+            new AgentAction(ActionKind.Plan, Permission.Plan, outcomeId, JsonSerializer.Serialize(tasks)),
+            outcome => Task.FromResult(Plan(outcome, tasks)),
+            cancellationToken);
+
+    public Task<ActionAnswer> AssignAsync(
+        AgentRequest request,
+        Guid outcomeId,
+        Guid taskId,
+        Guid agentId,
+        CancellationToken cancellationToken) =>
+        requests.AnswerAsync(
+            request,
+            new AgentAction(
+                ActionKind.Assign,
+                Permission.Assign,
+                outcomeId,
+                JsonSerializer.Serialize(new { taskId, agentId })),
+            outcome => assignments.OfferAsync(outcome, taskId, request.AgentId, agentId, cancellationToken),
+            cancellationToken);
+
+    public Task<ActionAnswer> AcceptAssignmentAsync(
+        AgentRequest request,
+        Guid outcomeId,
+        Guid taskId,
+        CancellationToken cancellationToken) =>
+        requests.AnswerAsync(
+            request,
+            new AgentAction(
+                ActionKind.AcceptAssignment,
+                Needs: null,
+                outcomeId,
+                JsonSerializer.Serialize(new { taskId })),
+            outcome => assignments.AcceptAsync(outcome, taskId, request.AgentId, cancellationToken),
             cancellationToken);
 
     private string? Plan(Outcome outcome, IReadOnlyList<PlannedTask> tasks)
