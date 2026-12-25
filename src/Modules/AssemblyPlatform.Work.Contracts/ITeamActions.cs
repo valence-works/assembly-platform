@@ -49,6 +49,13 @@ public interface ITeamActions
         TaskVersion version,
         string approval,
         CancellationToken cancellationToken);
+
+    /// <summary>Asks something only the founder can answer. An outcome has one open question at a time.</summary>
+    Task<ActionAnswer> AskFounderAsync(
+        AgentRequest request,
+        Guid outcomeId,
+        string question,
+        CancellationToken cancellationToken);
 }
 
 /// <param name="Id">Picked by the caller. Sending the same request again returns the first answer.</param>

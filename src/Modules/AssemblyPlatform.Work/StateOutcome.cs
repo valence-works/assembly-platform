@@ -4,7 +4,11 @@ using AssemblyPlatform.Data.Queue;
 namespace AssemblyPlatform.Work;
 
 /// <summary>Records an outcome and queues its first step in one transaction.</summary>
-internal sealed class StateOutcome(WorkDbContext database, DatabaseTransaction transaction, WorkQueue queue)
+internal sealed class StateOutcome(
+    WorkDbContext database,
+    DatabaseTransaction transaction,
+    WorkQueue queue,
+    History history)
 {
     /// <summary>Returns the outcome stored under this id, which on a repeat is the earlier one.</summary>
     public Task<Outcome> RunAsync(Outcome outcome, CancellationToken cancellationToken) =>
@@ -19,6 +23,7 @@ internal sealed class StateOutcome(WorkDbContext database, DatabaseTransaction t
                 }
 
                 database.Add(outcome);
+                history.AddWithoutAgent(outcome, HistoryKind.OutcomeStated, outcome.Statement);
                 await database.SaveChangesAsync(cancellationToken);
                 await queue.EnqueueAsync(HandOutcomeToLead.StepKind, outcome.Id, cancellationToken);
                 return outcome;

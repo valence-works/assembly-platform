@@ -9,4 +9,5 @@ internal enum ActionKind
     Submit,
     ReportFinding,
     ApproveReview,
+    AskFounder,
 }

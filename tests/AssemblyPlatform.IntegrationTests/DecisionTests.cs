@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using AssemblyPlatform.Work.Contracts;
 
 namespace AssemblyPlatform.IntegrationTests;
@@ -21,7 +22,7 @@ public sealed class DecisionTests(PlatformFixture platform) : IClassFixture<Plat
         var tooEarly = await AssignAsync(team, task, builder);
         await DecideAsync(team, "ApprovePlan");
 
-        Assert.Equal("The founder has not approved this plan yet.", tooEarly.Refusal);
+        Assert.Equal("This outcome has no approved plan to work on.", tooEarly.Refusal);
         Assert.Equal("InProgress", (await team.GetOutcomeAsync()).State);
         AssertAccepted(await AssignAsync(team, task, builder));
     }
@@ -59,6 +60,38 @@ public sealed class DecisionTests(PlatformFixture platform) : IClassFixture<Plat
         var tasks = await team.ListTasksAsync();
         Assert.Equal(["Write a failing test", "Write the file"], tasks.Select(task => task.Title));
         Assert.Equal("Start with a failing test.", Assert.Single(await team.ListDecisionsAsync()).Words);
+    }
+
+    [Fact]
+    public async Task Approving_an_earlier_plan_does_not_approve_the_next_one()
+    {
+        var team = await TestTeam.CreateAsync(platform, "Plan");
+        await PlanAsync(team, "Write the file");
+        await DecideAsync(team, "ChangePlan", "Start with a failing test.");
+        await PlanAsync(team, "Write a failing test");
+
+        var stale = await team.DecideAsync(Guid.NewGuid(), "ApprovePlan", planNumber: 1);
+
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        Assert.Equal("PlanProposed", (await team.GetOutcomeAsync()).State);
+    }
+
+    [Fact]
+    public async Task Another_organization_sees_no_decisions_and_cannot_decide()
+    {
+        var team = (await FinishWorkAsync()).Team;
+        using var client = platform.CreateClient();
+        var decisions = $"api/organizations/{Guid.NewGuid()}/outcomes/{team.Outcome}/decisions";
+
+        var listed = await client.GetStringAsync(decisions, TestContext.Current.CancellationToken);
+        var decided = await client.PutAsJsonAsync(
+            $"{decisions}/{Guid.NewGuid()}",
+            new { kind = "Reject", words = (string?)null, planNumber = (int?)null, commit = (string?)null },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("[]", listed);
+        Assert.Equal(HttpStatusCode.NotFound, decided.StatusCode);
+        Assert.Equal("Ready", (await team.GetOutcomeAsync()).State);
     }
 
     [Fact]

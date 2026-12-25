@@ -25,7 +25,7 @@ internal sealed class Assignments(
 
         if (outcome.State != OutcomeState.InProgress)
         {
-            return "The founder has not approved this plan yet.";
+            return "This outcome has no approved plan to work on.";
         }
 
         var agent = await organizations.FindAgentAsync(agentId, cancellationToken);

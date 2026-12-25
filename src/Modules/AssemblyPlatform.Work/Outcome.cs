@@ -16,6 +16,9 @@ internal sealed class Outcome
     /// <summary>The reviewed version the founder is asked about. Null until there is one.</summary>
     public string? ResultCommit { get; private set; }
 
+    /// <summary>Counts the plans, so that an answer to an earlier one is not taken for this one.</summary>
+    public int PlanNumber { get; private set; }
+
     public bool IsClosed => State is OutcomeState.Accepted or OutcomeState.Rejected;
 
     /// <summary>Safe to repeat: only a newly received outcome moves.</summary>
@@ -35,6 +38,7 @@ internal sealed class Outcome
             return false;
         }
 
+        PlanNumber++;
         State = Rules.StartOfWork == StartOfWork.RightAway ? OutcomeState.InProgress : OutcomeState.PlanProposed;
         return true;
     }
@@ -47,32 +51,32 @@ internal sealed class Outcome
     }
 
     /// <summary>Returns why the founder cannot decide this now, or null when it is done.</summary>
-    public string? Decide(DecisionKind kind, string? commit)
+    public string? Decide(Decision decision)
     {
-        var aboutPlan = kind is DecisionKind.ApprovePlan or DecisionKind.ChangePlan;
+        var aboutPlan = decision.Kind is DecisionKind.ApprovePlan or DecisionKind.ChangePlan;
         if (IsClosed)
         {
             return "This outcome is already closed.";
         }
 
-        if (aboutPlan && State != OutcomeState.PlanProposed)
+        if (aboutPlan && (State != OutcomeState.PlanProposed || decision.PlanNumber != PlanNumber))
         {
-            return "There is no plan waiting for an answer.";
+            return "That plan is not waiting for an answer.";
         }
 
-        if (kind is DecisionKind.Accept or DecisionKind.AskForChanges
-            && (State != OutcomeState.Ready || commit != ResultCommit))
+        if (decision.Kind is DecisionKind.Accept or DecisionKind.AskForChanges
+            && (State != OutcomeState.Ready || decision.Commit != ResultCommit))
         {
             return "That version is not waiting for an answer.";
         }
 
-        State = kind switch
+        State = decision.Kind switch
         {
             DecisionKind.ApprovePlan => OutcomeState.InProgress,
             DecisionKind.ChangePlan or DecisionKind.AskForChanges => OutcomeState.WaitingForPlan,
             DecisionKind.Accept => OutcomeState.Accepted,
             DecisionKind.Reject => OutcomeState.Rejected,
-            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+            _ => throw new ArgumentOutOfRangeException(nameof(decision), decision.Kind, null),
         };
         return null;
     }

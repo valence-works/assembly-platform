@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AssemblyPlatform.Work;
 
-internal sealed class DecideOutcome(WorkDbContext database, DatabaseTransaction transaction)
+internal sealed class DecideOutcome(WorkDbContext database, DatabaseTransaction transaction, History history)
 {
     /// <summary>Returns why nothing changed, or null when the decision holds.</summary>
     public Task<string?> RunAsync(Decision decision, CancellationToken cancellationToken) =>
@@ -22,7 +22,7 @@ internal sealed class DecideOutcome(WorkDbContext database, DatabaseTransaction 
                 }
 
                 var outcome = await database.Outcomes.SingleAsync(o => o.Id == decision.OutcomeId, cancellationToken);
-                var refusal = outcome.Decide(decision.Kind, decision.Commit);
+                var refusal = outcome.Decide(decision);
                 if (refusal is not null)
                 {
                     return refusal;
@@ -34,6 +34,7 @@ internal sealed class DecideOutcome(WorkDbContext database, DatabaseTransaction 
                 }
 
                 database.Add(decision);
+                history.AddDecision(outcome, decision);
                 await database.SaveChangesAsync(cancellationToken);
                 return null;
             },

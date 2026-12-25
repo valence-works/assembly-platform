@@ -16,6 +16,9 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
     public DbSet<Assignment> Assignments => Set<Assignment>();
     public DbSet<Submission> Submissions => Set<Submission>();
     public DbSet<Finding> Findings => Set<Finding>();
+    public DbSet<Question> Questions => Set<Question>();
+    public DbSet<Note> Notes => Set<Note>();
+    public DbSet<HistoryEntry> History => Set<HistoryEntry>();
     public DbSet<RecordedRequest> Requests => Set<RecordedRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -24,6 +27,7 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
         MapOutcomes(modelBuilder);
         MapTasks(modelBuilder);
         MapReviews(modelBuilder);
+        MapConversation(modelBuilder);
 
         // No foreign key to the outcome: an agent may ask about one that does not exist, and that is kept too.
         var request = modelBuilder.Entity<RecordedRequest>().ToTable("agent_requests");
@@ -89,6 +93,23 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
         finding.Property(f => f.Text).HasMaxLength(Finding.MaximumTextLength);
         finding.Property(f => f.ReportedAt).HasDefaultValueSql("clock_timestamp()");
         finding.HasOne<Submission>().WithMany().HasForeignKey(f => f.SubmissionId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    private static void MapConversation(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Note>().Property(n => n.Text).HasMaxLength(Note.MaximumTextLength);
+
+        var question = modelBuilder.Entity<Question>();
+        question.Property(q => q.Text).HasMaxLength(Question.MaximumTextLength);
+        question.Property(q => q.Answer).HasMaxLength(Question.MaximumTextLength);
+        question.Property(q => q.AskedAt).HasDefaultValueSql("clock_timestamp()");
+        question.HasOne<Outcome>().WithMany().HasForeignKey(q => q.OutcomeId).OnDelete(DeleteBehavior.Restrict);
+
+        var entry = modelBuilder.Entity<HistoryEntry>().ToTable("history");
+        entry.Property(e => e.Kind).HasConversion<string>().HasMaxLength(50);
+        entry.Property(e => e.HappenedAt).HasDefaultValueSql("clock_timestamp()");
+        entry.HasOne<Outcome>().WithMany().HasForeignKey(e => e.OutcomeId).OnDelete(DeleteBehavior.Restrict);
+        entry.HasIndex(e => new { e.ProjectId, e.Id });
     }
 
     private static void MapRules(ComplexPropertyBuilder<OutcomeRules> rules) =>

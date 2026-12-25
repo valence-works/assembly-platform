@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AssemblyPlatform.Work;
 
-internal sealed record DecideRequest(DecisionKind Kind, string? Words, string? Commit);
+internal sealed record DecideRequest(DecisionKind Kind, string? Words, int? PlanNumber, string? Commit);
 
 internal sealed record DecisionResponse(
     Guid Id,
@@ -77,6 +77,9 @@ internal static class DecisionEndpoints
                 OutcomeId = address.OutcomeId,
                 Kind = request.Kind,
                 Words = words,
+                PlanNumber = request.Kind is DecisionKind.ApprovePlan or DecisionKind.ChangePlan
+                    ? request.PlanNumber
+                    : null,
                 Commit = request.Kind is DecisionKind.Accept or DecisionKind.AskForChanges ? request.Commit : null,
             },
             cancellationToken);
