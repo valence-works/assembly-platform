@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AssemblyPlatform.Data/AssemblyPlatform.Data.csproj" />
+    <Project Path="src/AssemblyPlatform.Host/AssemblyPlatform.Host.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/AssemblyPlatform.Organizations.Contracts/AssemblyPlatform.Organizations.Contracts.csproj" />
+    <Project Path="src/Modules/AssemblyPlatform.Organizations/AssemblyPlatform.Organizations.csproj" />
+    <Project Path="src/Modules/AssemblyPlatform.Work/AssemblyPlatform.Work.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AssemblyPlatform.ArchitectureTests/AssemblyPlatform.ArchitectureTests.csproj" />
+    <Project Path="tests/AssemblyPlatform.IntegrationTests/AssemblyPlatform.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

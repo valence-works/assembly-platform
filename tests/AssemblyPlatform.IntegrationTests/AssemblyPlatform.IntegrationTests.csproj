@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3"/>
+    <Using Include="Xunit"/>
+    <ProjectReference Include="../../src/AssemblyPlatform.Host/AssemblyPlatform.Host.csproj"/>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing"/>
+  </ItemGroup>
+</Project>

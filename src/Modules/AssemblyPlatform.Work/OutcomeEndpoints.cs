@@ -1,0 +1,66 @@
+using AssemblyPlatform.Organizations.Contracts;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
+
+namespace AssemblyPlatform.Work;
+
+internal sealed record OutcomeResponse(Guid Id, string Statement, OutcomeState State, DateTimeOffset StatedAt);
+
+internal sealed record StateOutcomeRequest(string Statement);
+
+internal static class OutcomeEndpoints
+{
+    public static void Map(IEndpointRouteBuilder endpoints)
+    {
+        var outcomes = endpoints.MapGroup("api/organizations/{organizationId:guid}/outcomes").WithTags("Work");
+        outcomes.MapGet("", ListAsync).WithName("listOutcomes");
+        outcomes.MapPut("{id:guid}", StateAsync).WithName("stateOutcome");
+    }
+
+    private static async Task<Ok<List<OutcomeResponse>>> ListAsync(
+        Guid organizationId,
+        [FromServices] WorkDbContext database,
+        CancellationToken cancellationToken) =>
+        TypedResults.Ok(await database.Outcomes
+            .Where(outcome => outcome.OrganizationId == organizationId)
+            .OrderByDescending(outcome => outcome.StatedAt)
+            .Select(outcome => new OutcomeResponse(outcome.Id, outcome.Statement, outcome.State, outcome.StatedAt))
+            .ToListAsync(cancellationToken));
+
+    /// <summary>The caller picks the id, so sending the same request twice states one outcome.</summary>
+    private static async Task<Results<Accepted, NotFound, ValidationProblem, Conflict>> StateAsync(
+        [AsParameters] OutcomeAddress address,
+        StateOutcomeRequest request,
+        [FromServices] IOrganizationDirectory organizations,
+        [FromServices] StateOutcome stateOutcome,
+        CancellationToken cancellationToken)
+    {
+        var statement = request.Statement.Trim();
+        if (statement.Length is 0 or > Outcome.MaximumStatementLength)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["statement"] = [$"Describe the outcome in 1 to {Outcome.MaximumStatementLength} characters."],
+            });
+        }
+
+        if (!await organizations.ExistsAsync(address.OrganizationId, cancellationToken))
+        {
+            return TypedResults.NotFound();
+        }
+
+        var stored = await stateOutcome.RunAsync(
+            new Outcome { Id = address.Id, OrganizationId = address.OrganizationId, Statement = statement },
+            cancellationToken);
+
+        return stored.OrganizationId == address.OrganizationId && stored.Statement == statement
+            ? TypedResults.Accepted((string?)null)
+            : TypedResults.Conflict();
+    }
+}
+
+internal sealed record OutcomeAddress(Guid OrganizationId, Guid Id);
