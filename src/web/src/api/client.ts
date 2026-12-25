@@ -25,20 +25,37 @@ export async function listOutcomes(organizationId: string): Promise<Outcome[]> {
 }
 
 export async function stateOutcome(organizationId: string, id: string, statement: string) {
-  const { response } = await client.PUT("/api/organizations/{organizationId}/outcomes/{id}", {
+  const result = await client.PUT("/api/organizations/{organizationId}/outcomes/{id}", {
     params: { path: { organizationId, id } },
     body: { statement },
   });
-  throwUnlessOk(response);
+  throwUnlessOk(result);
 }
 
-function dataOrThrow<T>(result: { data?: T; response: Response }): T {
-  throwUnlessOk(result.response);
+interface Result<T> {
+  data?: T;
+  error?: unknown;
+  response: Response;
+}
+
+function dataOrThrow<T>(result: Result<T>): T {
+  throwUnlessOk(result);
   return result.data as T;
 }
 
-function throwUnlessOk(response: Response) {
+function throwUnlessOk({ response, error }: Result<unknown>) {
   if (!response.ok) {
-    throw new Error(`Assembly answered with status ${response.status}.`);
+    throw new Error(
+      validationMessage(error) ?? `Assembly answered with status ${response.status}. Try again.`,
+    );
   }
+}
+
+function validationMessage(error: unknown): string | undefined {
+  const problem = error as { errors?: Record<string, string[]> } | undefined;
+  return (
+    Object.values(problem?.errors ?? {})
+      .flat()
+      .join(" ") || undefined
+  );
 }

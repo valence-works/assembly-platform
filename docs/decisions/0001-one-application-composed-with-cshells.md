@@ -17,6 +17,6 @@ shell. CShells gives us feature discovery, dependencies between features and set
 - Endpoints appear when a shell activates. .NET's build-time OpenAPI generator never activates one and
   leaves them out, so `describe-api` starts the server briefly and writes the file itself.
 - The API description does not see services registered in a shell. Endpoints mark them `[FromServices]`,
-  and a test fails when one is missed.
+  and a test checks every request body in the description.
 - Stopping the server waits for open shell scopes. Host code keeps each scope short.
 - The code namespace is `AssemblyPlatform`, because `Assembly` collides with `System.Reflection.Assembly`.

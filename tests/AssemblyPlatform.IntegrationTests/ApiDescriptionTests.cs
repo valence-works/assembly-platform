@@ -17,12 +17,21 @@ public sealed class ApiDescriptionTests(PlatformFixture platform) : IClassFixtur
 
     /// <summary>Fails when an endpoint takes a module service without [FromServices].</summary>
     [Fact]
-    public async Task It_never_mistakes_a_service_for_a_request_body()
+    public async Task Every_request_body_is_a_request_type()
     {
-        var description = await ReadAsync();
+        var operations = (await ReadAsync()).GetProperty("paths").EnumerateObject()
+            .SelectMany(path => path.Value.EnumerateObject());
 
-        var schemas = description.GetProperty("components").GetProperty("schemas").EnumerateObject();
-        Assert.DoesNotContain(schemas, schema => schema.Name.EndsWith("DbContext", StringComparison.Ordinal));
+        Assert.All(operations, operation =>
+        {
+            var takesBody = operation.Name is "put" or "post" or "patch";
+            Assert.Equal(takesBody, operation.Value.TryGetProperty("requestBody", out var body));
+            if (takesBody)
+            {
+                var schema = body.GetProperty("content").GetProperty("application/json").GetProperty("schema");
+                Assert.EndsWith("Request", schema.GetProperty("$ref").GetString(), StringComparison.Ordinal);
+            }
+        });
     }
 
     private async Task<JsonElement> ReadAsync()

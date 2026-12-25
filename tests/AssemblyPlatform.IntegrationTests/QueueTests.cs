@@ -77,9 +77,9 @@ public sealed class QueueTests : IAsyncLifetime
         Assert.Equal(subject, item.SubjectId);
         Assert.Equal(1, item.Attempts);
         Assert.Equal("GitHub is down.", item.LastError);
-        Assert.True(item.AvailableAt > DateTimeOffset.UtcNow.AddSeconds(-1));
 
         handler.Failure = null;
+        Assert.False(await ProcessNextAsync(), "The step ran again without waiting.");
         await MakeDueAsync();
         Assert.True(await ProcessNextAsync());
         Assert.Equal(subject, Assert.Single(handler.Handled));
@@ -99,6 +99,60 @@ public sealed class QueueTests : IAsyncLifetime
 
         Assert.False(await ProcessNextAsync());
         Assert.Equal(1, await InScopeAsync(scope => scope.GetRequiredService<QueueDbContext>().Items.CountAsync()));
+    }
+
+    [Fact]
+    public async Task A_step_queued_again_after_its_last_attempt_runs()
+    {
+        var subject = Guid.NewGuid();
+        await EnqueueAsync(subject);
+        await InScopeAsync(scope => scope.GetRequiredService<QueueDbContext>().Items
+            .ExecuteUpdateAsync(set => set.SetProperty(item => item.Attempts, WorkQueue.MaximumAttempts)));
+        Assert.False(await ProcessNextAsync());
+
+        await EnqueueAsync(subject);
+
+        Assert.True(await ProcessNextAsync());
+        Assert.Equal(subject, Assert.Single(handler.Handled));
+    }
+
+    [Fact]
+    public async Task A_waiting_step_queued_again_does_not_run_before_the_new_change_is_saved()
+    {
+        await EnqueueAsync(Guid.NewGuid());
+        var subject = await InScopeAsync(scope =>
+            scope.GetRequiredService<QueueDbContext>().Items.Select(item => item.SubjectId).SingleAsync());
+
+        await InScopeAsync(scope => scope.GetRequiredService<DatabaseTransaction>().RunAsync(
+            async () =>
+            {
+                await scope.GetRequiredService<WorkQueue>().EnqueueAsync(StepKind, subject, default);
+                Assert.False(await ProcessNextAsync());
+                return true;
+            },
+            default));
+
+        Assert.True(await ProcessNextAsync());
+    }
+
+    [Theory]
+    [InlineData(true, "Lost the connection.")]
+    [InlineData(false, "Bad character \0 in the output.")]
+    public async Task Every_kind_of_failure_is_recorded(bool losesConnection, string error)
+    {
+        await EnqueueAsync(Guid.NewGuid());
+
+        await InScopeAsync(async scope =>
+        {
+            handler.BeforeFailure = losesConnection
+                ? () => scope.GetRequiredService<DatabaseConnection>().Value.CloseAsync()
+                : () => Task.CompletedTask;
+            handler.Failure = new InvalidOperationException(error);
+            return await scope.GetRequiredService<QueueProcessor>().ProcessNextAsync(default);
+        });
+
+        var item = await InScopeAsync(scope => scope.GetRequiredService<QueueDbContext>().Items.SingleAsync());
+        Assert.Equal(1, item.Attempts);
     }
 
     private Task<bool> EnqueueAsync(Guid subject) =>
@@ -137,17 +191,18 @@ public sealed class QueueTests : IAsyncLifetime
     {
         public ConcurrentBag<Guid> Handled { get; } = [];
         public Exception? Failure { get; set; }
+        public Func<Task> BeforeFailure { get; set; } = () => Task.CompletedTask;
         public string Kind => StepKind;
 
-        public Task HandleAsync(Guid subjectId, CancellationToken cancellationToken)
+        public async Task HandleAsync(Guid subjectId, CancellationToken cancellationToken)
         {
             if (Failure is not null)
             {
+                await BeforeFailure();
                 throw Failure;
             }
 
             Handled.Add(subjectId);
-            return Task.CompletedTask;
         }
     }
 }

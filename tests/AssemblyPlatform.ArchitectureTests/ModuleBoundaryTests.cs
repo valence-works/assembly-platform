@@ -1,6 +1,5 @@
 using System.Reflection;
-using AssemblyPlatform.Organizations;
-using AssemblyPlatform.Work;
+using AssemblyPlatform.Host;
 using NetArchTest.Rules;
 
 namespace AssemblyPlatform.ArchitectureTests;
@@ -9,8 +8,12 @@ public class ModuleBoundaryTests
 {
     private const string Prefix = "AssemblyPlatform.";
 
+    /// <summary>Everything the host uses except the shared projects, so a new module is covered automatically.</summary>
     public static TheoryData<Assembly> Modules =>
-        [typeof(OrganizationsFeature).Assembly, typeof(WorkFeature).Assembly];
+        [.. typeof(PlatformShell).Assembly.GetReferencedAssemblies()
+            .Where(reference => reference.Name!.StartsWith(Prefix, StringComparison.Ordinal))
+            .Where(reference => !IsShared(reference.Name!))
+            .Select(Assembly.Load)];
 
     [Theory]
     [MemberData(nameof(Modules))]
@@ -19,7 +22,7 @@ public class ModuleBoundaryTests
         var forbidden = module.GetReferencedAssemblies()
             .Select(reference => reference.Name!)
             .Where(name => name.StartsWith(Prefix, StringComparison.Ordinal))
-            .Where(name => name != "AssemblyPlatform.Data" && !name.EndsWith(".Contracts", StringComparison.Ordinal));
+            .Where(name => !IsShared(name));
 
         Assert.Empty(forbidden);
     }
@@ -46,4 +49,7 @@ public class ModuleBoundaryTests
 
         Assert.Empty(exposed);
     }
+
+    private static bool IsShared(string name) =>
+        name == "AssemblyPlatform.Data" || name.EndsWith(".Contracts", StringComparison.Ordinal);
 }

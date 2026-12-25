@@ -30,12 +30,7 @@ export function Outcomes({ organization }: { organization: Organization }) {
         button="Send"
         onSubmit={state}
         renderInput={(value, onChange) => (
-          <textarea
-            value={value}
-            maxLength={4000}
-            rows={4}
-            onChange={(event) => onChange(event.target.value)}
-          />
+          <textarea value={value} rows={4} onChange={(event) => onChange(event.target.value)} />
         )}
       />
       {isError && <p role="alert">Outcomes could not be loaded.</p>}

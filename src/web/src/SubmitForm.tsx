@@ -12,9 +12,10 @@ interface SubmitFormProps {
 export function SubmitForm({ label, button, onSubmit, renderInput }: SubmitFormProps) {
   const [draft, setDraft] = useState(emptyDraft);
   const submission = useMutation({
-    mutationFn: () => onSubmit(draft.id, draft.text),
-    onSuccess: () => {
-      setDraft(emptyDraft());
+    mutationFn: ({ id, text }: Draft) => onSubmit(id, text),
+    onSuccess: (_, sent) => {
+      // Keep anything typed while saving.
+      setDraft((current) => (current.id === sent.id ? emptyDraft() : current));
     },
   });
 
@@ -24,7 +25,7 @@ export function SubmitForm({ label, button, onSubmit, renderInput }: SubmitFormP
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    submission.mutate();
+    submission.mutate(draft);
   };
 
   return (
@@ -34,11 +35,16 @@ export function SubmitForm({ label, button, onSubmit, renderInput }: SubmitFormP
         {renderInput(draft.text, changeText)}
       </label>
       <button disabled={submission.isPending || draft.text.trim() === ""}>{button}</button>
-      {submission.isError && <p role="alert">Not saved. {submission.error.message} Try again.</p>}
+      {submission.isError && <p role="alert">Not saved. {submission.error.message}</p>}
     </form>
   );
 }
 
-function emptyDraft() {
+interface Draft {
+  id: string;
+  text: string;
+}
+
+function emptyDraft(): Draft {
   return { id: crypto.randomUUID(), text: "" };
 }

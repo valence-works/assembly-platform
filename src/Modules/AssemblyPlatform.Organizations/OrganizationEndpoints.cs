@@ -38,7 +38,7 @@ internal static class OrganizationEndpoints
         CancellationToken cancellationToken)
     {
         var name = request.Name.Trim();
-        if (name.Length is 0 or > Organization.MaximumNameLength)
+        if (!TextColumn.Accepts(name, Organization.MaximumNameLength))
         {
             return TypedResults.ValidationProblem(new Dictionary<string, string[]>
             {

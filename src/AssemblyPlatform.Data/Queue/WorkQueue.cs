@@ -10,13 +10,17 @@ public sealed class WorkQueue(DatabaseConnection connection)
 {
     public const int MaximumAttempts = 5;
 
-    /// <summary>Adds a step. Adding the same step again while it is waiting changes nothing.</summary>
+    /// <summary>
+    /// Adds a step, or gives the one already waiting a fresh start. The update matters even when it
+    /// changes nothing: it locks the row, so no worker can run the step before the caller commits.
+    /// </summary>
     public async Task EnqueueAsync(string kind, Guid subjectId, CancellationToken cancellationToken)
     {
         await using var command = Command(
             """
             INSERT INTO queue.items (kind, subject_id, attempts) VALUES ($1, $2, 0)
-            ON CONFLICT (kind, subject_id) DO NOTHING
+            ON CONFLICT (kind, subject_id)
+            DO UPDATE SET attempts = 0, last_error = NULL, available_at = now()
             """,
             kind,
             subjectId);
@@ -60,7 +64,7 @@ public sealed class WorkQueue(DatabaseConnection connection)
             WHERE id = $1
             """,
             item.Id,
-            error,
+            error.Replace("\0", string.Empty, StringComparison.Ordinal),
             delay);
         await command.ExecuteNonQueryAsync(cancellationToken);
     }

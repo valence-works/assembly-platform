@@ -37,7 +37,7 @@ export function App() {
         button="Create"
         onSubmit={create}
         renderInput={(value, onChange) => (
-          <input value={value} maxLength={200} onChange={(event) => onChange(event.target.value)} />
+          <input value={value} onChange={(event) => onChange(event.target.value)} />
         )}
       />
     </main>

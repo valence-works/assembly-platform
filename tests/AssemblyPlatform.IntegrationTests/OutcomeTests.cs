@@ -66,7 +66,8 @@ public sealed class OutcomeTests(PlatformFixture platform) : IClassFixture<Platf
     [InlineData("")]
     [InlineData("   ")]
     [InlineData(null)]
-    public async Task An_empty_outcome_is_refused(string? statement)
+    [InlineData("Faster\0search")]
+    public async Task An_unusable_outcome_is_refused(string? statement)
     {
         var organization = await CreateOrganizationAsync();
 

@@ -31,10 +31,20 @@ public sealed partial class QueueProcessor(
         catch (Exception exception) when (item is not null && !cancellationToken.IsCancellationRequested)
         {
             LogStepFailed(exception, item.Kind, item.SubjectId, item.Attempts + 1);
-            await queue.RecordFailureAsync(item, exception.Message, cancellationToken);
+            await RecordFailureAsync(item, exception, cancellationToken);
             return true;
         }
     }
+
+    /// <summary>A new transaction also reopens the connection if losing it is what failed the step.</summary>
+    private Task<bool> RecordFailureAsync(QueueItem item, Exception exception, CancellationToken cancellationToken) =>
+        transaction.RunAsync(
+            async () =>
+            {
+                await queue.RecordFailureAsync(item, exception.Message, cancellationToken);
+                return true;
+            },
+            cancellationToken);
 
     private IQueueHandler HandlerFor(QueueItem item) =>
         handlers.SingleOrDefault(handler => handler.Kind == item.Kind)

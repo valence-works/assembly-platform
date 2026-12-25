@@ -1,3 +1,4 @@
+using AssemblyPlatform.Data;
 using AssemblyPlatform.Organizations.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -40,7 +41,7 @@ internal static class OutcomeEndpoints
         CancellationToken cancellationToken)
     {
         var statement = request.Statement.Trim();
-        if (statement.Length is 0 or > Outcome.MaximumStatementLength)
+        if (!TextColumn.Accepts(statement, Outcome.MaximumStatementLength))
         {
             return TypedResults.ValidationProblem(new Dictionary<string, string[]>
             {
