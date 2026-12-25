@@ -2,7 +2,6 @@ using AssemblyPlatform.Authority.Contracts;
 using AssemblyPlatform.Data;
 using AssemblyPlatform.Organizations.Contracts;
 using AssemblyPlatform.Work.Contracts;
-using Microsoft.EntityFrameworkCore;
 
 namespace AssemblyPlatform.Work;
 
