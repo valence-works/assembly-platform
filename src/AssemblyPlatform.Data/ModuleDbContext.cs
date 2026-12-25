@@ -10,4 +10,7 @@ public abstract class ModuleDbContext(DbContextOptions options, string schema) :
         modelBuilder.HasDefaultSchema(schema);
         modelBuilder.ApplyConfigurationsFromAssembly(GetType().Assembly);
     }
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
+        configurationBuilder.Conventions.Add(_ => new KeepGivenIds());
 }

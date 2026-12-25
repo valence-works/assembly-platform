@@ -92,6 +92,7 @@ public sealed class QueueTests : IAsyncLifetime
         var subject = Guid.NewGuid();
         await EnqueueAsync(subject);
         handler.Failure = new InvalidOperationException("GitHub is down.");
+        var failedAfter = DateTimeOffset.UtcNow;
 
         Assert.True(await ProcessNextAsync());
 
@@ -99,9 +100,11 @@ public sealed class QueueTests : IAsyncLifetime
         Assert.Equal(subject, item.SubjectId);
         Assert.Equal(1, item.Attempts);
         Assert.Equal("GitHub is down.", item.LastError);
+        Assert.True(item.AvailableAt >= failedAfter.AddSeconds(1), "The next attempt does not wait.");
 
         handler.Failure = null;
-        Assert.False(await ProcessNextAsync(), "The step ran again without waiting.");
+        await SetDueAsync(DateTimeOffset.UtcNow.AddMinutes(1));
+        Assert.False(await ProcessNextAsync(), "The step ran before it was due.");
         await MakeDueAsync();
         Assert.True(await ProcessNextAsync());
         Assert.Equal(subject, Assert.Single(handler.Handled));
@@ -199,9 +202,11 @@ public sealed class QueueTests : IAsyncLifetime
         while (ranStep);
     }
 
-    private Task<int> MakeDueAsync() =>
+    private Task<int> MakeDueAsync() => SetDueAsync(DateTimeOffset.UtcNow.AddMinutes(-1));
+
+    private Task<int> SetDueAsync(DateTimeOffset time) =>
         InScopeAsync(scope => scope.GetRequiredService<QueueDbContext>().Items
-            .ExecuteUpdateAsync(set => set.SetProperty(item => item.AvailableAt, DateTimeOffset.UtcNow.AddMinutes(-1))));
+            .ExecuteUpdateAsync(set => set.SetProperty(item => item.AvailableAt, time)));
 
     private async Task<T> InScopeAsync<T>(Func<IServiceProvider, Task<T>> action)
     {

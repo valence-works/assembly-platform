@@ -42,6 +42,17 @@ public sealed class OutcomeTests(PlatformFixture platform) : IClassFixture<Platf
     }
 
     [Fact]
+    public async Task Repeating_a_request_with_an_all_zero_id_records_it_once()
+    {
+        var organization = await CreateOrganizationAsync();
+
+        await StateAsync(organization, Guid.Empty, "Faster search");
+        await StateAsync(organization, Guid.Empty, "Faster search");
+
+        Assert.Equal(Guid.Empty, Assert.Single(await ListAsync(organization)).Id);
+    }
+
+    [Fact]
     public async Task Reusing_an_id_for_a_different_outcome_is_refused()
     {
         var organization = await CreateOrganizationAsync();
