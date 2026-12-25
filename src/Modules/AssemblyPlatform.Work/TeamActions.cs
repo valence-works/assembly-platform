@@ -5,7 +5,11 @@ using AssemblyPlatform.Work.Contracts;
 
 namespace AssemblyPlatform.Work;
 
-internal sealed class TeamActions(WorkDbContext database, AgentRequests requests, Assignments assignments) : ITeamActions
+internal sealed class TeamActions(
+    WorkDbContext database,
+    AgentRequests requests,
+    Assignments assignments,
+    Submissions submissions) : ITeamActions
 {
     private const int MaximumTasks = 20;
 
@@ -50,6 +54,42 @@ internal sealed class TeamActions(WorkDbContext database, AgentRequests requests
                 JsonSerializer.Serialize(new { taskId })),
             outcome => assignments.AcceptAsync(outcome, taskId, request.AgentId, cancellationToken),
             cancellationToken);
+
+    public Task<ActionAnswer> SubmitAsync(
+        AgentRequest request,
+        TaskVersion version,
+        string summary,
+        CancellationToken cancellationToken) =>
+        requests.AnswerAsync(
+            request,
+            OnVersion(ActionKind.Submit, Permission.Submit, version, summary),
+            _ => submissions.SubmitAsync(version, request.AgentId, summary.Trim(), cancellationToken),
+            cancellationToken);
+
+    public Task<ActionAnswer> ReportFindingAsync(
+        AgentRequest request,
+        TaskVersion version,
+        string finding,
+        CancellationToken cancellationToken) =>
+        requests.AnswerAsync(
+            request,
+            OnVersion(ActionKind.ReportFinding, Permission.ReportFinding, version, finding),
+            _ => submissions.ReportFindingAsync(version, request.AgentId, finding.Trim(), cancellationToken),
+            cancellationToken);
+
+    public Task<ActionAnswer> ApproveReviewAsync(
+        AgentRequest request,
+        TaskVersion version,
+        string approval,
+        CancellationToken cancellationToken) =>
+        requests.AnswerAsync(
+            request,
+            OnVersion(ActionKind.ApproveReview, Permission.ApproveReview, version, approval),
+            _ => submissions.ApproveAsync(version, request.AgentId, approval.Trim(), cancellationToken),
+            cancellationToken);
+
+    private static AgentAction OnVersion(ActionKind kind, Permission needs, TaskVersion version, string text) =>
+        new(kind, needs, version.OutcomeId, JsonSerializer.Serialize(new { version.TaskId, version.Commit, text }));
 
     private string? Plan(Outcome outcome, IReadOnlyList<PlannedTask> tasks)
     {

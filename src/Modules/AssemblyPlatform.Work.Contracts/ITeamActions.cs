@@ -28,6 +28,27 @@ public interface ITeamActions
         Guid outcomeId,
         Guid taskId,
         CancellationToken cancellationToken);
+
+    /// <summary>Hands in a version of a task for review. Only the agent that holds the task can do this.</summary>
+    Task<ActionAnswer> SubmitAsync(
+        AgentRequest request,
+        TaskVersion version,
+        string summary,
+        CancellationToken cancellationToken);
+
+    /// <summary>Sends the latest version of a task back with a problem that has to be fixed.</summary>
+    Task<ActionAnswer> ReportFindingAsync(
+        AgentRequest request,
+        TaskVersion version,
+        string finding,
+        CancellationToken cancellationToken);
+
+    /// <summary>Approves the latest version of a task, and says what was checked.</summary>
+    Task<ActionAnswer> ApproveReviewAsync(
+        AgentRequest request,
+        TaskVersion version,
+        string approval,
+        CancellationToken cancellationToken);
 }
 
 /// <param name="Id">Picked by the caller. Sending the same request again returns the first answer.</param>
@@ -37,6 +58,12 @@ public sealed record AgentRequest(Guid Id, Guid AgentId);
 /// <param name="Title">What has to be done.</param>
 /// <param name="Check">How a reviewer can tell that it is done.</param>
 public sealed record PlannedTask(string Title, string Check);
+
+/// <summary>One exact version of a task. What is said about it never counts for another commit.</summary>
+/// <param name="OutcomeId">The outcome the task belongs to.</param>
+/// <param name="TaskId">The task.</param>
+/// <param name="Commit">The full commit hash.</param>
+public sealed record TaskVersion(Guid OutcomeId, Guid TaskId, string Commit);
 
 /// <param name="Refusal">Why nothing changed, or null when the request was accepted.</param>
 public sealed record ActionAnswer(string? Refusal)

@@ -11,6 +11,8 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
     public DbSet<Outcome> Outcomes => Set<Outcome>();
     public DbSet<OutcomeTask> Tasks => Set<OutcomeTask>();
     public DbSet<Assignment> Assignments => Set<Assignment>();
+    public DbSet<Submission> Submissions => Set<Submission>();
+    public DbSet<Finding> Findings => Set<Finding>();
     public DbSet<RecordedRequest> Requests => Set<RecordedRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -37,6 +39,21 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
 
         // The database itself refuses a second agent on the same task.
         assignment.HasIndex(a => a.TaskId).IsUnique().HasFilter("state <> 'Withdrawn'");
+
+        var submission = modelBuilder.Entity<Submission>();
+        submission.Property(s => s.Commit).HasMaxLength(Submission.CommitLength);
+        submission.Property(s => s.Summary).HasMaxLength(Submission.MaximumSummaryLength);
+        submission.Property(s => s.Approval).HasMaxLength(Submission.MaximumApprovalLength);
+        submission.Property(s => s.State).HasConversion<string>().HasMaxLength(50);
+        submission.Property(s => s.SubmittedAt).HasDefaultValueSql("clock_timestamp()");
+        submission.HasOne<OutcomeTask>().WithMany().HasForeignKey(s => s.TaskId).OnDelete(DeleteBehavior.Restrict);
+        submission.HasIndex(s => new { s.TaskId, s.Number }).IsUnique();
+        submission.HasIndex(s => new { s.TaskId, s.Commit }).IsUnique();
+
+        var finding = modelBuilder.Entity<Finding>();
+        finding.Property(f => f.Text).HasMaxLength(Finding.MaximumTextLength);
+        finding.Property(f => f.ReportedAt).HasDefaultValueSql("clock_timestamp()");
+        finding.HasOne<Submission>().WithMany().HasForeignKey(f => f.SubmissionId).OnDelete(DeleteBehavior.Restrict);
 
         // No foreign key to the outcome: an agent may ask about one that does not exist, and that is kept too.
         var request = modelBuilder.Entity<RecordedRequest>().ToTable("agent_requests");

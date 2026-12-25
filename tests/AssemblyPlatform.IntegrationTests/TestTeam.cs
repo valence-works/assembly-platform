@@ -69,6 +69,21 @@ internal sealed class TestTeam
         return await action(scope.ServiceProvider.GetRequiredService<ITeamActions>());
     }
 
+    /// <summary>Lets <see cref="Agent"/> plan the outcome as a single task.</summary>
+    public async Task<Guid> PlanOneTaskAsync()
+    {
+        var answer = await ActAsync(lead => lead.PlanAsync(
+            new AgentRequest(Guid.NewGuid(), Agent),
+            Outcome,
+            [new PlannedTask("Write the file", "The file opens in Excel")],
+            default));
+        Assert.True(answer.Accepted, answer.Refusal);
+        return Assert.Single(await ListTasksAsync()).Id;
+    }
+
+    public Task<List<SubmissionView>> ListSubmissionsAsync(Guid task) =>
+        GetAsync<SubmissionView>($"{Root}/outcomes/{Outcome}/tasks/{task}/submissions");
+
     public Task<List<TaskView>> ListTasksAsync() => GetAsync<TaskView>($"{Root}/outcomes/{Outcome}/tasks");
 
     public Task<List<RequestView>> ListRequestsAsync() =>
@@ -97,3 +112,14 @@ internal sealed record TaskView(Guid Id, string Title, string Check, AssignmentV
 internal sealed record AssignmentView(Guid AgentId, string State);
 
 internal sealed record RequestView(Guid AgentId, string Action, string? Refusal);
+
+internal sealed record SubmissionView(
+    int Number,
+    string Commit,
+    string State,
+    ApprovalView? Approval,
+    List<FindingView> Findings);
+
+internal sealed record ApprovalView(Guid AgentId, string Text);
+
+internal sealed record FindingView(Guid AgentId, string Text);
