@@ -97,7 +97,7 @@ public sealed class OutcomeTests(PlatformFixture platform) : IClassFixture<Platf
     }
 
     private Task<HttpResponseMessage> StateAsync(Guid organization, Guid id, string? statement) =>
-        client.PutAsJsonAsync($"api/organizations/{organization}/outcomes/{id}", new { statement });
+        client.PutAsJsonAsync($"api/organizations/{organization}/outcomes/{id}", new { projectId = organization, statement });
 
     private async Task<List<OutcomeView>> ListAsync(Guid organization) =>
         (await client.GetFromJsonAsync<List<OutcomeView>>($"api/organizations/{organization}/outcomes"))!;

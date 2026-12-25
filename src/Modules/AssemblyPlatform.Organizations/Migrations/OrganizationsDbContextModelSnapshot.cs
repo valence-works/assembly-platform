@@ -26,7 +26,6 @@ namespace AssemblyPlatform.Organizations.Migrations
             modelBuilder.Entity("AssemblyPlatform.Organizations.Agent", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -56,7 +55,6 @@ namespace AssemblyPlatform.Organizations.Migrations
             modelBuilder.Entity("AssemblyPlatform.Organizations.Organization", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -78,10 +76,38 @@ namespace AssemblyPlatform.Organizations.Migrations
                     b.ToTable("organizations", "organizations");
                 });
 
+            modelBuilder.Entity("AssemblyPlatform.Organizations.Project", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("team_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_projects");
+
+                    b.HasIndex("OrganizationId", "TeamId")
+                        .HasDatabaseName("ix_projects_organization_id_team_id");
+
+                    b.ToTable("projects", "organizations");
+                });
+
             modelBuilder.Entity("AssemblyPlatform.Organizations.Role", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -101,13 +127,45 @@ namespace AssemblyPlatform.Organizations.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("organization_id");
 
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("team_id");
+
                     b.HasKey("Id")
                         .HasName("pk_roles");
 
                     b.HasAlternateKey("OrganizationId", "Id")
                         .HasName("ak_roles_organization_id_id");
 
+                    b.HasIndex("OrganizationId", "TeamId")
+                        .HasDatabaseName("ix_roles_organization_id_team_id");
+
                     b.ToTable("roles", "organizations");
+                });
+
+            modelBuilder.Entity("AssemblyPlatform.Organizations.Team", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_teams");
+
+                    b.HasAlternateKey("OrganizationId", "Id")
+                        .HasName("ak_teams_organization_id_id");
+
+                    b.ToTable("teams", "organizations");
                 });
 
             modelBuilder.Entity("AssemblyPlatform.Organizations.Agent", b =>
@@ -121,14 +179,36 @@ namespace AssemblyPlatform.Organizations.Migrations
                         .HasConstraintName("fk_agents_roles_organization_id_role_id");
                 });
 
+            modelBuilder.Entity("AssemblyPlatform.Organizations.Project", b =>
+                {
+                    b.HasOne("AssemblyPlatform.Organizations.Team", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "TeamId")
+                        .HasPrincipalKey("OrganizationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_projects_teams_organization_id_team_id");
+                });
+
             modelBuilder.Entity("AssemblyPlatform.Organizations.Role", b =>
+                {
+                    b.HasOne("AssemblyPlatform.Organizations.Team", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "TeamId")
+                        .HasPrincipalKey("OrganizationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_roles_teams_organization_id_team_id");
+                });
+
+            modelBuilder.Entity("AssemblyPlatform.Organizations.Team", b =>
                 {
                     b.HasOne("AssemblyPlatform.Organizations.Organization", null)
                         .WithMany()
                         .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_roles_organizations_organization_id");
+                        .HasConstraintName("fk_teams_organizations_organization_id");
                 });
 #pragma warning restore 612, 618
         }

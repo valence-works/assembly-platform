@@ -9,9 +9,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AssemblyPlatform.Work;
 
-internal sealed record OutcomeResponse(Guid Id, string Statement, OutcomeState State, DateTimeOffset StatedAt);
+internal sealed record OutcomeResponse(
+    Guid Id,
+    Guid ProjectId,
+    string Statement,
+    OutcomeState State,
+    DateTimeOffset StatedAt);
 
-internal sealed record StateOutcomeRequest(string Statement);
+internal sealed record StateOutcomeRequest(Guid ProjectId, string Statement);
 
 internal static class OutcomeEndpoints
 {
@@ -29,7 +34,8 @@ internal static class OutcomeEndpoints
         TypedResults.Ok(await database.Outcomes
             .Where(outcome => outcome.OrganizationId == organizationId)
             .OrderByDescending(outcome => outcome.StatedAt)
-            .Select(outcome => new OutcomeResponse(outcome.Id, outcome.Statement, outcome.State, outcome.StatedAt))
+            .Select(outcome => new OutcomeResponse(
+                outcome.Id, outcome.ProjectId, outcome.Statement, outcome.State, outcome.StatedAt))
             .ToListAsync(cancellationToken));
 
     /// <summary>The caller picks the id, so sending the same request twice states one outcome.</summary>
@@ -49,16 +55,24 @@ internal static class OutcomeEndpoints
             });
         }
 
-        if (!await organizations.ExistsAsync(address.OrganizationId, cancellationToken))
+        if (!await organizations.HasProjectAsync(address.OrganizationId, request.ProjectId, cancellationToken))
         {
             return TypedResults.NotFound();
         }
 
         var stored = await stateOutcome.RunAsync(
-            new Outcome { Id = address.Id, OrganizationId = address.OrganizationId, Statement = statement },
+            new Outcome
+            {
+                Id = address.Id,
+                OrganizationId = address.OrganizationId,
+                ProjectId = request.ProjectId,
+                Statement = statement,
+            },
             cancellationToken);
 
-        return stored.OrganizationId == address.OrganizationId && stored.Statement == statement
+        return stored.OrganizationId == address.OrganizationId
+            && stored.ProjectId == request.ProjectId
+            && stored.Statement == statement
             ? TypedResults.Accepted((string?)null)
             : TypedResults.Conflict();
     }
