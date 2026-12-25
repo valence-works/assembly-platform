@@ -64,6 +64,41 @@ namespace AssemblyPlatform.Work.Migrations
                     b.ToTable("assignments", "work");
                 });
 
+            modelBuilder.Entity("AssemblyPlatform.Work.Finding", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ReportedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reported_at")
+                        .HasDefaultValueSql("clock_timestamp()");
+
+                    b.Property<Guid>("ReportedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reported_by");
+
+                    b.Property<Guid>("SubmissionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submission_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_findings");
+
+                    b.HasIndex("SubmissionId")
+                        .HasDatabaseName("ix_findings_submission_id");
+
+                    b.ToTable("findings", "work");
+                });
+
             modelBuilder.Entity("AssemblyPlatform.Work.Outcome", b =>
                 {
                     b.Property<Guid>("Id")
@@ -195,6 +230,71 @@ namespace AssemblyPlatform.Work.Migrations
                     b.ToTable("agent_requests", "work");
                 });
 
+            modelBuilder.Entity("AssemblyPlatform.Work.Submission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AgentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agent_id");
+
+                    b.Property<string>("Approval")
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)")
+                        .HasColumnName("approval");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by");
+
+                    b.Property<string>("Commit")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("commit");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("state");
+
+                    b.Property<DateTimeOffset>("SubmittedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at")
+                        .HasDefaultValueSql("clock_timestamp()");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("summary");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("task_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_submissions");
+
+                    b.HasIndex("TaskId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_submissions_task_id_number");
+
+                    b.ToTable("submissions", "work");
+                });
+
             modelBuilder.Entity("AssemblyPlatform.Work.Assignment", b =>
                 {
                     b.HasOne("AssemblyPlatform.Work.OutcomeTask", null)
@@ -205,6 +305,16 @@ namespace AssemblyPlatform.Work.Migrations
                         .HasConstraintName("fk_assignments_tasks_task_id");
                 });
 
+            modelBuilder.Entity("AssemblyPlatform.Work.Finding", b =>
+                {
+                    b.HasOne("AssemblyPlatform.Work.Submission", null)
+                        .WithMany()
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_findings_submissions_submission_id");
+                });
+
             modelBuilder.Entity("AssemblyPlatform.Work.OutcomeTask", b =>
                 {
                     b.HasOne("AssemblyPlatform.Work.Outcome", null)
@@ -213,6 +323,16 @@ namespace AssemblyPlatform.Work.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_tasks_outcomes_outcome_id");
+                });
+
+            modelBuilder.Entity("AssemblyPlatform.Work.Submission", b =>
+                {
+                    b.HasOne("AssemblyPlatform.Work.OutcomeTask", null)
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_submissions_tasks_task_id");
                 });
 #pragma warning restore 612, 618
         }

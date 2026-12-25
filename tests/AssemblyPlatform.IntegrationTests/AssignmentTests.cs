@@ -173,12 +173,7 @@ public sealed class AssignmentTests(PlatformFixture platform) : IClassFixture<Pl
     private async Task<(TestTeam Team, Guid Task)> CreatePlannedTeamAsync()
     {
         var team = await TestTeam.CreateAsync(platform, "Plan", "Assign");
-        AssertAccepted(await team.ActAsync(actions => actions.PlanAsync(
-            NewRequest(team.Agent),
-            team.Outcome,
-            [new PlannedTask("Write the file", "The file opens in Excel")],
-            default)));
-        return (team, (await GetTaskAsync(team)).Id);
+        return (team, await team.PlanOneTaskAsync());
     }
 
     private static AgentRequest NewRequest(Guid agent) => new(Guid.NewGuid(), agent);

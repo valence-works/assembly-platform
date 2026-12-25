@@ -6,4 +6,7 @@ internal enum ActionKind
     Plan,
     Assign,
     AcceptAssignment,
+    Submit,
+    ReportFinding,
+    ApproveReview,
 }

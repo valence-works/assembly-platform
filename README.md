@@ -5,7 +5,8 @@ agents plans it, builds it and reviews it, coming to you only for decisions that
 
 **Early development.** Today you can create an organization and state an outcome, which then waits
 for a plan. Through the API only, you can add projects, and teams with roles,
-permissions and agents. The rules for planning and handing out tasks are in place, but no agent runs yet to use them.
+permissions and agents. The rules for planning, handing out, submitting
+and reviewing work are in place, but no agent runs yet to use them.
 There is no sign-in either, so only run it on your own machine.
 
 ## Run it

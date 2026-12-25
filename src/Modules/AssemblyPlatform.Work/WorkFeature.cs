@@ -18,6 +18,7 @@ public sealed class WorkFeature : IWebShellFeature
             .AddScoped<StateOutcome>()
             .AddScoped<AgentRequests>()
             .AddScoped<Assignments>()
+            .AddScoped<Submissions>()
             .AddScoped<ITeamActions, TeamActions>()
             .AddScoped<IQueueHandler, HandOutcomeToLead>();
 
@@ -25,5 +26,6 @@ public sealed class WorkFeature : IWebShellFeature
     {
         OutcomeEndpoints.Map(endpoints);
         ProgressEndpoints.Map(endpoints);
+        SubmissionEndpoints.Map(endpoints);
     }
 }
