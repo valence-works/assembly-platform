@@ -18,21 +18,18 @@ public sealed class DatabaseTransaction(DatabaseConnection connection, IEnumerab
         await using var transaction = await connection.Value.BeginTransactionAsync(cancellationToken);
         await EnlistAsync(transaction, cancellationToken);
 
+        // Entity Framework prefers records it holds in memory over what the database says. By now they may
+        // be out of date, or left over from an earlier transaction that was rolled back.
+        foreach (var context in contexts)
+        {
+            context.ChangeTracker.Clear();
+        }
+
         try
         {
             var result = await operation();
             await transaction.CommitAsync(cancellationToken);
             return result;
-        }
-        catch
-        {
-            // Otherwise a retry would find the rolled back records in memory and take them for saved ones.
-            foreach (var context in contexts)
-            {
-                context.ChangeTracker.Clear();
-            }
-
-            throw;
         }
         finally
         {

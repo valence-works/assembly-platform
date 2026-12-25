@@ -6,11 +6,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AssemblyPlatform.Work;
 
-/// <summary>
-/// What an agent wants to do to an outcome, and the permission its role needs for it. That is null when
-/// the change itself checks who may ask.
-/// </summary>
-internal sealed record AgentAction(ActionKind Kind, Permission? Needs, Guid OutcomeId, string Details);
+/// <summary>What an agent wants to do to an outcome, and the permission its role needs for it.</summary>
+internal sealed record AgentAction(ActionKind Kind, Permission Needs, Guid OutcomeId, string Details);
 
 /// <summary>Applies the rules that hold for every agent request, whatever it asks for.</summary>
 internal sealed class AgentRequests(
@@ -77,9 +74,9 @@ internal sealed class AgentRequests(
         Func<Outcome, Task<string?>> change,
         CancellationToken cancellationToken)
     {
-        if (action.Needs is { } needed && !await permissions.AllowAsync(agent.RoleId, needed, cancellationToken))
+        if (!await permissions.AllowAsync(agent.RoleId, action.Needs, cancellationToken))
         {
-            return $"This role does not have the permission {needed}.";
+            return $"This role does not have the permission {action.Needs}.";
         }
 
         var outcome = await database.Outcomes.SingleOrDefaultAsync(
