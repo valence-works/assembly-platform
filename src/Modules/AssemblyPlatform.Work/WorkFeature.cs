@@ -1,0 +1,22 @@
+using AssemblyPlatform.Data;
+using AssemblyPlatform.Data.Queue;
+using CShells.AspNetCore.Features;
+using CShells.Features;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+namespace AssemblyPlatform.Work;
+
+[ShellFeature("Work", DependsOn = ["Organizations"])]
+public sealed class WorkFeature : IWebShellFeature
+{
+    public void ConfigureServices(IServiceCollection services) =>
+        services
+            .AddModuleDatabase<WorkDbContext>(WorkDbContext.Schema)
+            .AddScoped<StateOutcome>()
+            .AddScoped<IQueueHandler, HandOutcomeToLead>();
+
+    public void MapEndpoints(IEndpointRouteBuilder endpoints, IHostEnvironment? environment) =>
+        OutcomeEndpoints.Map(endpoints);
+}

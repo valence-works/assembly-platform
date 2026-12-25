@@ -1,0 +1,34 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+[*.cs]
+indent_size = 4
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_using_directive_placement = outside_namespace:warning
+dotnet_diagnostic.IDE0005.severity = warning
+dotnet_diagnostic.IDE0161.severity = warning
+# Size limits. The numbers live in SonarLint.xml.
+dotnet_diagnostic.S104.severity = warning
+dotnet_diagnostic.S107.severity = warning
+dotnet_diagnostic.S138.severity = warning
+dotnet_diagnostic.S3776.severity = warning
+# ConfigureAwait is library advice; this is an application.
+dotnet_diagnostic.CA2007.severity = none
+# WorkQueue is a queue, even though it is not a collection.
+dotnet_diagnostic.CA1711.severity = none
+
+[**/Migrations/*.cs]
+generated_code = true
+
+[tests/**/*.cs]
+# Test names are sentences.
+dotnet_diagnostic.CA1707.severity = none
+# Tests read better without passing a token to every call.
+dotnet_diagnostic.xUnit1051.severity = none

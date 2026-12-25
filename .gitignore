@@ -1,0 +1,11 @@
+bin/
+obj/
+artifacts/
+node_modules/
+TestResults/
+.vs/
+.idea/
+*.user
+.env*
+src/web/src/api/schema.d.ts
+src/AssemblyPlatform.Host/wwwroot/

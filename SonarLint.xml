@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Size limits for C#. The same numbers apply to TypeScript in src/web/eslint.config.js. -->
+<AnalysisInput>
+  <Rules>
+    <Rule><Key>S104</Key><Parameters><Parameter><Key>maximumFileLocThreshold</Key><Value>300</Value></Parameter></Parameters></Rule>
+    <Rule><Key>S138</Key><Parameters><Parameter><Key>max</Key><Value>40</Value></Parameter></Parameters></Rule>
+    <Rule><Key>S107</Key><Parameters><Parameter><Key>max</Key><Value>5</Value></Parameter></Parameters></Rule>
+    <Rule><Key>S3776</Key><Parameters><Parameter><Key>threshold</Key><Value>15</Value></Parameter></Parameters></Rule>
+  </Rules>
+</AnalysisInput>
