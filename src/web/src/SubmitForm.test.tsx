@@ -48,14 +48,14 @@ test("a saved form empties and uses a new id next time", async () => {
 });
 
 test("text typed while saving is kept", async () => {
-  let finishSaving: (saved: null) => void;
-  renderForm(() => new Promise((resolve) => (finishSaving = resolve)));
+  const saving = Promise.withResolvers<null>();
+  renderForm(() => saving.promise);
   const input = screen.getByLabelText<HTMLInputElement>("Name");
 
   await userEvent.type(input, "Harbor");
   await userEvent.click(screen.getByText("Save"));
   await userEvent.type(input, "master");
-  finishSaving(null);
+  saving.resolve(null);
 
   await waitFor(() => expect(screen.getByText<HTMLButtonElement>("Save").disabled).toBe(false));
   expect(input.value).toBe("Harbormaster");
