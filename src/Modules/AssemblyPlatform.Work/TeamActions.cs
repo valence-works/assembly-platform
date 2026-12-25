@@ -8,7 +8,8 @@ internal sealed class TeamActions(
     AgentRequests requests,
     Plans plans,
     Assignments assignments,
-    Submissions submissions) : ITeamActions
+    Submissions submissions,
+    Questions questions) : ITeamActions
 {
     public Task<ActionAnswer> PlanAsync(
         AgentRequest request,
@@ -17,7 +18,10 @@ internal sealed class TeamActions(
         CancellationToken cancellationToken) =>
         requests.AnswerAsync(
             request,
-            new AgentAction(ActionKind.Plan, Permission.Plan, outcomeId, JsonSerializer.Serialize(tasks)),
+            new AgentAction(ActionKind.Plan, Permission.Plan, outcomeId, JsonSerializer.Serialize(tasks))
+            {
+                Text = string.Join('\n', tasks.Select(task => task.Title)),
+            },
             outcome => plans.AddAsync(outcome, tasks, cancellationToken),
             cancellationToken);
 
@@ -33,7 +37,8 @@ internal sealed class TeamActions(
                 ActionKind.Assign,
                 Permission.Assign,
                 outcomeId,
-                JsonSerializer.Serialize(new { taskId, agentId })),
+                JsonSerializer.Serialize(new { taskId, agentId }),
+                taskId),
             outcome => assignments.OfferAsync(outcome, taskId, request.AgentId, agentId, cancellationToken),
             cancellationToken);
 
@@ -48,7 +53,8 @@ internal sealed class TeamActions(
                 ActionKind.AcceptAssignment,
                 Permission.Submit,
                 outcomeId,
-                JsonSerializer.Serialize(new { taskId })),
+                JsonSerializer.Serialize(new { taskId }),
+                taskId),
             outcome => assignments.AcceptAsync(outcome, taskId, request.AgentId, cancellationToken),
             cancellationToken);
 
@@ -86,6 +92,26 @@ internal sealed class TeamActions(
                 submissions.ApproveAsync(outcome, version, request.AgentId, approval.Trim(), cancellationToken),
             cancellationToken);
 
+    public Task<ActionAnswer> AskFounderAsync(
+        AgentRequest request,
+        Guid outcomeId,
+        string question,
+        CancellationToken cancellationToken) =>
+        requests.AnswerAsync(
+            request,
+            new AgentAction(ActionKind.AskFounder, Permission.AskFounder, outcomeId, JsonSerializer.Serialize(new { question }))
+            {
+                Text = question.Trim(),
+            },
+            outcome => questions.AskAsync(outcome, request.AgentId, question.Trim(), cancellationToken),
+            cancellationToken);
+
     private static AgentAction OnVersion(ActionKind kind, Permission needs, TaskVersion version, string text) =>
-        new(kind, needs, version.OutcomeId, JsonSerializer.Serialize(new { version.TaskId, version.Commit, text }));
+        new(
+            kind,
+            needs,
+            version.OutcomeId,
+            JsonSerializer.Serialize(new { version.TaskId, version.Commit, text }),
+            version.TaskId,
+            text.Trim());
 }

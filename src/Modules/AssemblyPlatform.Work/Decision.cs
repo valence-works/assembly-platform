@@ -12,6 +12,9 @@ internal sealed record Decision
     /// <summary>What the founder wrote, which agents get unchanged.</summary>
     public required string? Words { get; init; }
 
+    /// <summary>The plan the founder looked at. Only approving and changing a plan have one.</summary>
+    public required int? PlanNumber { get; init; }
+
     /// <summary>The version the founder looked at. Only accepting and asking for changes have one.</summary>
     public required string? Commit { get; init; }
 

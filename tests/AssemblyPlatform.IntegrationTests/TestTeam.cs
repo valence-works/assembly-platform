@@ -72,8 +72,34 @@ internal sealed class TestTeam
 
     public Task SetRulesAsync(object rules) => PutAsync($"{Root}/rules", new { rules });
 
-    public Task<HttpResponseMessage> DecideAsync(Guid id, string kind, string? words = null, string? commit = null) =>
-        client.PutAsJsonAsync($"{Root}/outcomes/{Outcome}/decisions/{id}", new { kind, words, commit });
+    /// <summary>Unless told otherwise, an answer to a plan is about the newest one.</summary>
+    public async Task<HttpResponseMessage> DecideAsync(
+        Guid id,
+        string kind,
+        string? words = null,
+        string? commit = null,
+        int? planNumber = null)
+    {
+        planNumber ??= (await GetOutcomeAsync()).PlanNumber;
+        return await client.PutAsJsonAsync(
+            $"{Root}/outcomes/{Outcome}/decisions/{id}",
+            new { kind, words, planNumber, commit });
+    }
+
+    public Task<HttpResponseMessage> WriteNoteAsync(Guid id, string text) =>
+        client.PutAsJsonAsync($"{Root}/projects/{Organization}/notes/{id}", new { text });
+
+    public Task<HttpResponseMessage> AnswerAsync(Guid question, string answer) =>
+        client.PutAsJsonAsync($"{Root}/outcomes/{Outcome}/questions/{question}/answer", new { answer });
+
+    public Task<List<QuestionView>> ListQuestionsAsync() =>
+        GetAsync<QuestionView>($"{Root}/outcomes/{Outcome}/questions");
+
+    public Task<List<HistoryView>> ListHistoryAsync() =>
+        GetAsync<HistoryView>($"{Root}/outcomes/{Outcome}/history");
+
+    public Task<List<HistoryView>> ListConversationAsync() =>
+        GetAsync<HistoryView>($"{Root}/projects/{Organization}/conversation");
 
     /// <summary>Does what an agent would do, in a scope of its own like a separate request.</summary>
     public async Task<ActionAnswer> ActAsync(Func<ITeamActions, Task<ActionAnswer>> action)
@@ -125,9 +151,13 @@ internal sealed class TestTeam
     private async Task<List<T>> GetAsync<T>(string path) => (await client.GetFromJsonAsync<List<T>>(path))!;
 }
 
-internal sealed record OutcomeView(string State, string? ResultCommit);
+internal sealed record OutcomeView(string State, int PlanNumber, string? ResultCommit);
 
 internal sealed record DecisionView(string Kind, string? Words, string? Commit);
+
+internal sealed record QuestionView(Guid Id, Guid AgentId, string Text, string? Answer);
+
+internal sealed record HistoryView(string Kind, Guid? AgentId, string? Text);
 
 internal sealed record TaskView(Guid Id, string Title, string Check, AssignmentView? Assignment);
 

@@ -92,6 +92,10 @@ namespace AssemblyPlatform.Work.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("outcome_id");
 
+                    b.Property<int?>("PlanNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("plan_number");
+
                     b.Property<string>("Words")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
@@ -141,6 +145,81 @@ namespace AssemblyPlatform.Work.Migrations
                     b.ToTable("findings", "work");
                 });
 
+            modelBuilder.Entity("AssemblyPlatform.Work.HistoryEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid?>("AgentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agent_id");
+
+                    b.Property<DateTimeOffset>("HappenedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("happened_at")
+                        .HasDefaultValueSql("clock_timestamp()");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("OutcomeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("outcome_id");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid?>("TaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("task_id");
+
+                    b.Property<string>("Text")
+                        .HasColumnType("text")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_history");
+
+                    b.HasIndex("OutcomeId")
+                        .HasDatabaseName("ix_history_outcome_id");
+
+                    b.HasIndex("ProjectId", "Id")
+                        .HasDatabaseName("ix_history_project_id_id");
+
+                    b.ToTable("history", "work");
+                });
+
+            modelBuilder.Entity("AssemblyPlatform.Work.Note", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_notes");
+
+                    b.ToTable("notes", "work");
+                });
+
             modelBuilder.Entity("AssemblyPlatform.Work.OrganizationRules", b =>
                 {
                     b.Property<Guid>("OrganizationId")
@@ -173,6 +252,10 @@ namespace AssemblyPlatform.Work.Migrations
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid")
                         .HasColumnName("organization_id");
+
+                    b.Property<int>("PlanNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("plan_number");
 
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uuid")
@@ -261,6 +344,46 @@ namespace AssemblyPlatform.Work.Migrations
                         .HasDatabaseName("ix_tasks_outcome_id_position");
 
                     b.ToTable("tasks", "work");
+                });
+
+            modelBuilder.Entity("AssemblyPlatform.Work.Question", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Answer")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("answer");
+
+                    b.Property<DateTimeOffset>("AskedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("asked_at")
+                        .HasDefaultValueSql("clock_timestamp()");
+
+                    b.Property<Guid>("AskedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asked_by");
+
+                    b.Property<Guid>("OutcomeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("outcome_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_questions");
+
+                    b.HasIndex("OutcomeId")
+                        .HasDatabaseName("ix_questions_outcome_id");
+
+                    b.ToTable("questions", "work");
                 });
 
             modelBuilder.Entity("AssemblyPlatform.Work.RecordedRequest", b =>
@@ -410,6 +533,15 @@ namespace AssemblyPlatform.Work.Migrations
                         .HasConstraintName("fk_findings_submissions_submission_id");
                 });
 
+            modelBuilder.Entity("AssemblyPlatform.Work.HistoryEntry", b =>
+                {
+                    b.HasOne("AssemblyPlatform.Work.Outcome", null)
+                        .WithMany()
+                        .HasForeignKey("OutcomeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_history_outcomes_outcome_id");
+                });
+
             modelBuilder.Entity("AssemblyPlatform.Work.OutcomeTask", b =>
                 {
                     b.HasOne("AssemblyPlatform.Work.Outcome", null)
@@ -418,6 +550,16 @@ namespace AssemblyPlatform.Work.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_tasks_outcomes_outcome_id");
+                });
+
+            modelBuilder.Entity("AssemblyPlatform.Work.Question", b =>
+                {
+                    b.HasOne("AssemblyPlatform.Work.Outcome", null)
+                        .WithMany()
+                        .HasForeignKey("OutcomeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_questions_outcomes_outcome_id");
                 });
 
             modelBuilder.Entity("AssemblyPlatform.Work.Submission", b =>
