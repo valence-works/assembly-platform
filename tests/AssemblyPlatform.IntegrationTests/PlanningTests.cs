@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using AssemblyPlatform.Authority.Contracts;
+using AssemblyPlatform.Data;
 using AssemblyPlatform.Host;
 using AssemblyPlatform.Work.Contracts;
 using Microsoft.Extensions.DependencyInjection;
@@ -105,6 +107,79 @@ public sealed class PlanningTests(PlatformFixture platform) : IClassFixture<Plat
 
         Assert.Equal("This request id was already used for something else.", answer.Refusal);
         Assert.Equal(Tasks, await ListTasksAsync(team));
+    }
+
+    [Fact]
+    public async Task One_request_id_used_for_two_outcomes_at_once_plans_only_one()
+    {
+        var team = await CreateTeamAsync("Plan");
+        var request = new AgentRequest(Guid.NewGuid(), team.Agent);
+
+        var answers = await Task.WhenAll(
+            PlanAsync(request, team.Outcome, Tasks),
+            PlanAsync(request, Guid.NewGuid(), Tasks));
+
+        Assert.Single(answers, answer => answer.Refusal == "This request id was already used for something else.");
+    }
+
+    [Fact]
+    public async Task Saving_the_same_permissions_never_refuses_an_agent_at_work()
+    {
+        var team = await CreateTeamAsync("Plan");
+        using var finished = new CancellationTokenSource();
+        var saving = SaveRepeatedlyAsync();
+
+        for (var attempt = 0; attempt < 100; attempt++)
+        {
+            // The outcome does not exist, so the only way to get another refusal is to lose the permission.
+            var answer = await PlanAsync(new AgentRequest(Guid.NewGuid(), team.Agent), Guid.NewGuid(), Tasks);
+            Assert.Equal("There is no such outcome.", answer.Refusal);
+        }
+
+        await finished.CancelAsync();
+        await saving;
+
+        async Task SaveRepeatedlyAsync()
+        {
+            while (!finished.IsCancellationRequested)
+            {
+                await SetPermissionsAsync(team.Organization, team.Role, "Plan");
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Taking_a_permission_away_waits_for_the_change_it_allowed()
+    {
+        var team = await CreateTeamAsync("Plan");
+        await using var scope = await platform.Services.GetRequiredService<PlatformShell>().BeginScopeAsync(default);
+        var permissions = scope.ServiceProvider.GetRequiredService<IRolePermissions>();
+        Task<HttpResponseMessage>? takingAway = null;
+
+        await scope.ServiceProvider.GetRequiredService<DatabaseTransaction>().RunAsync(
+            async () =>
+            {
+                Assert.True(await permissions.AllowAsync(team.Role, Permission.Plan, default));
+                takingAway = SetPermissionsAsync(team.Organization, team.Role);
+                await Task.Delay(300, TestContext.Current.CancellationToken);
+                Assert.False(takingAway.IsCompleted);
+                return true;
+            },
+            default);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await takingAway!).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("99")]
+    [InlineData("Everything")]
+    public async Task An_unknown_permission_is_refused(string permission)
+    {
+        var team = await CreateTeamAsync("Plan");
+
+        var response = await SetPermissionsAsync(team.Organization, team.Role, permission);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Theory]

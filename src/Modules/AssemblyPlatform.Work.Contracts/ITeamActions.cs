@@ -2,7 +2,8 @@ namespace AssemblyPlatform.Work.Contracts;
 
 /// <summary>
 /// The only way agents change anything. Every request is checked against the agent's role and kept,
-/// whether it was accepted or refused.
+/// whether it was accepted or refused. Two refusals are not kept: an unknown agent, and an id that
+/// was already used for something else.
 /// </summary>
 public interface ITeamActions
 {

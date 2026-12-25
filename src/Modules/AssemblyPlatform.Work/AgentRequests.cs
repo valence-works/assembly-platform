@@ -25,11 +25,12 @@ internal sealed class AgentRequests(
         AgentAction action,
         Func<Outcome, string?> change,
         CancellationToken cancellationToken) =>
-        // Requests about one outcome run one at a time, so each sees what the previous one changed.
         transaction.RunExclusiveAsync(
-            action.OutcomeId,
+            request.Id,
             async () =>
             {
+                // Requests about one outcome run one at a time, so each sees what the previous one changed.
+                await transaction.LockAsync(action.OutcomeId, cancellationToken);
                 var earlier = await database.Requests.FindAsync([request.Id], cancellationToken);
                 if (earlier is not null)
                 {

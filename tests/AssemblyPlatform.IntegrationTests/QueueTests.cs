@@ -65,6 +65,28 @@ public sealed class QueueTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_rolled_back_record_is_not_found_again_by_a_retry()
+    {
+        const long id = 1000;
+        await InScopeAsync(async scope =>
+        {
+            var context = scope.GetRequiredService<QueueDbContext>();
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                scope.GetRequiredService<DatabaseTransaction>().RunAsync<bool>(
+                    async () =>
+                    {
+                        context.Add(new QueueItem { Id = id, Kind = StepKind, SubjectId = Guid.NewGuid() });
+                        await context.SaveChangesAsync();
+                        throw new InvalidOperationException("The change failed.");
+                    },
+                    default));
+
+            Assert.Null(await context.Items.FindAsync(id));
+            return true;
+        });
+    }
+
+    [Fact]
     public async Task A_failed_step_is_kept_with_its_error_and_tried_again_later()
     {
         var subject = Guid.NewGuid();
