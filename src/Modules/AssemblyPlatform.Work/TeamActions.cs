@@ -45,7 +45,7 @@ internal sealed class TeamActions(WorkDbContext database, AgentRequests requests
             request,
             new AgentAction(
                 ActionKind.AcceptAssignment,
-                Needs: null,
+                Permission.Submit,
                 outcomeId,
                 JsonSerializer.Serialize(new { taskId })),
             outcome => assignments.AcceptAsync(outcome, taskId, request.AgentId, cancellationToken),

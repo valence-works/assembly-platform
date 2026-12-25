@@ -17,6 +17,7 @@ public sealed class DatabaseTransaction(DatabaseConnection connection, IEnumerab
 
         await using var transaction = await connection.Value.BeginTransactionAsync(cancellationToken);
         await EnlistAsync(transaction, cancellationToken);
+        ForgetLoadedRecords();
 
         try
         {
@@ -26,12 +27,7 @@ public sealed class DatabaseTransaction(DatabaseConnection connection, IEnumerab
         }
         catch
         {
-            // Otherwise a retry would find the rolled back records in memory and take them for saved ones.
-            foreach (var context in contexts)
-            {
-                context.ChangeTracker.Clear();
-            }
-
+            ForgetLoadedRecords();
             throw;
         }
         finally
@@ -61,6 +57,18 @@ public sealed class DatabaseTransaction(DatabaseConnection connection, IEnumerab
             connection.Value);
         command.Parameters.AddWithValue(id.ToString());
         await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Entity Framework prefers records it holds in memory over what the database says. Those may be out of
+    /// date when a transaction starts, and were never saved when one fails.
+    /// </summary>
+    private void ForgetLoadedRecords()
+    {
+        foreach (var context in contexts)
+        {
+            context.ChangeTracker.Clear();
+        }
     }
 
     private async Task EnlistAsync(NpgsqlTransaction? transaction, CancellationToken cancellationToken)
