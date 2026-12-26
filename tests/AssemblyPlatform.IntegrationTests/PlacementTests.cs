@@ -51,6 +51,7 @@ public sealed class PlacementTests(PlatformFixture platform) : IClassFixture<Pla
         });
 
         await second.WaitForSessionAsync("Assign");
+        Assert.Null((await second.GetOutcomeAsync()).Wait);
     }
 
     [Fact]

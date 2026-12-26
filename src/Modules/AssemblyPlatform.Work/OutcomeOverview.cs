@@ -5,7 +5,8 @@ namespace AssemblyPlatform.Work;
 
 /// <summary>
 /// An outcome as the founder sees it. NeedsYou is what only the founder can do now, Question the one question that
-/// waits for an answer, and Merging the rule this outcome was stated under.
+/// waits for an answer, Wait what still has to be merged before this can start, and Merging the rule this outcome
+/// was stated under.
 /// </summary>
 internal sealed record OutcomeResponse(
     Guid Id,
@@ -59,8 +60,11 @@ internal sealed class OutcomeOverview(WorkDbContext database)
                 sessions.Sum(session => session.Spent)))
             .ToDictionaryAsync(spent => spent.OutcomeId, cancellationToken);
 
+        var merged = outcomes.Where(outcome => outcome.MergedAt is not null).Select(outcome => outcome.Id).ToHashSet();
+
         return outcomes.ConvertAll(outcome => Describe(
             outcome,
+            outcome.Wait is { } wait && !merged.Contains(wait.OutcomeId) ? wait : null,
             [.. tasks[outcome.Id]],
             questions.GetValueOrDefault(outcome.Id),
             spending.GetValueOrDefault(outcome.Id)));
@@ -68,6 +72,7 @@ internal sealed class OutcomeOverview(WorkDbContext database)
 
     private static OutcomeResponse Describe(
         Outcome outcome,
+        Wait? wait,
         List<TaskProgress> tasks,
         OpenQuestion? question,
         Spending? spending) =>
@@ -82,7 +87,7 @@ internal sealed class OutcomeOverview(WorkDbContext database)
             outcome.PlanNumber,
             outcome.ResultCommit,
             outcome.RepositoryId,
-            outcome.Wait,
+            wait,
             outcome.Obstacle,
             outcome.Rules.Merging,
             outcome.Delivery,
