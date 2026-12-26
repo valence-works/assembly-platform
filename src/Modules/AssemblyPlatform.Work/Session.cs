@@ -1,3 +1,5 @@
+using AssemblyPlatform.Work.Contracts;
+
 namespace AssemblyPlatform.Work;
 
 /// <summary>
@@ -57,16 +59,6 @@ internal sealed class Session
 
     public bool IsFor(NextStep step) =>
         AgentId == step.AgentId && Purpose == step.Purpose && TaskId == step.TaskId && Round == step.Round;
-}
-
-/// <summary>Stored by name, so renaming one needs a migration.</summary>
-internal enum SessionPurpose
-{
-    Plan,
-    Assign,
-    Build,
-    Review,
-    RaiseCap,
 }
 
 /// <summary>Stored by name, so renaming one needs a migration.</summary>
