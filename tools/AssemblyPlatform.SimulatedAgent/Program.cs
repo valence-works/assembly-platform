@@ -8,9 +8,14 @@ using var connection = new JsonRpc(new NewLineDelimitedMessageHandler(
     Console.OpenStandardOutput(),
     Console.OpenStandardInput(),
     new SystemTextJsonFormatter { JsonSerializerOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web) }));
-using var agent = new Agent(connection, Habits.Read(args));
+var habits = Habits.Read(args);
+using var agent = new Agent(connection, habits);
 connection.AddLocalRpcTarget(
     agent,
     new JsonRpcTargetOptions { UseSingleObjectParameterDeserialization = true });
 connection.StartListening();
 await connection.Completion;
+if (habits.Lingers)
+{
+    await Task.Delay(Timeout.Infinite);
+}

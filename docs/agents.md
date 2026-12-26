@@ -86,7 +86,17 @@ works. A team of your own needs a lead, a role with "Builder" in its name, and a
   vendor's key anywhere. Give that key a spending limit.
 - **It reaches what listens on your machine and in your network.** Assembly's own database asks for a password, and
   Assembly refuses to start an agent when it does not. Other services are up to you.
+- **It can use all memory and processors** that Docker may use.
 - **Do not run or open its workspace as if it were yours.** Review the pull request instead.
+
+### Protect the database
+
+Assembly says that everybody can get into its database when either is the case:
+
+- **The password is the one an older README gave.** Make another one, as the [README](../README.md#run-it) shows.
+- **PostgreSQL does not ask for it,** as with Homebrew and Postgres.app. Give every role that can log in a password
+  first. Then change `trust` to `scram-sha-256` on the lines that start with `host` in the file that
+  `psql postgres -c "SHOW hba_file"` names, and run `psql postgres -c "SELECT pg_reload_conf()"`.
 
 ## Without a container
 

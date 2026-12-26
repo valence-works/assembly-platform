@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace AssemblyPlatform.Agents;
 
@@ -18,15 +20,15 @@ internal sealed class AgentContainer : IAsyncDisposable
 
     private readonly string name;
 
-    private AgentContainer(Guid sessionId) => name = WriteName(sessionId);
+    private AgentContainer(string workspace) => name = WriteName(workspace);
 
     /// <summary>
-    /// Removes what an earlier start of this session left behind when Assembly was killed, so that no two agents
-    /// share a workspace. Disposing ends the agent, also when it ignores everything else.
+    /// Removes what was still at work in this workspace when Assembly was killed. The name belongs to the workspace,
+    /// so when that fails, Docker refuses to start a second agent in it. Disposing ends the agent, also when it ignores everything else.
     /// </summary>
-    public static async Task<AgentContainer> ClaimAsync(Guid sessionId)
+    public static async Task<AgentContainer> ClaimAsync(string workspace)
     {
-        var container = new AgentContainer(sessionId);
+        var container = new AgentContainer(workspace);
         await container.DisposeAsync();
         return container;
     }
@@ -34,12 +36,12 @@ internal sealed class AgentContainer : IAsyncDisposable
     public static Uri FindAssembly(Uri url) =>
         url.IsLoopback ? new UriBuilder(url) { Host = ThisMachine }.Uri : url;
 
-    public static ProcessStartInfo WriteCommand(AgentProgram program, string workspace, Guid sessionId)
+    public static ProcessStartInfo WriteCommand(AgentProgram program, string workspace)
     {
         List<string> arguments =
         [
             "run", "--rm", "--interactive", "--init",
-            "--name", WriteName(sessionId),
+            "--name", WriteName(workspace),
 
             // A name that is not on this machine may belong to a stranger elsewhere.
             "--pull", "never",
@@ -83,7 +85,8 @@ internal sealed class AgentContainer : IAsyncDisposable
         Justification = "Where Docker is differs between machines, and agents cannot change the path of Assembly.")]
     private static ProcessStartInfo Docker(List<string> arguments) => new("docker", arguments);
 
-    private static string WriteName(Guid sessionId) => $"assembly-{sessionId}";
+    private static string WriteName(string workspace) =>
+        $"assembly-{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(workspace)))[..32]}";
 
     [DllImport("libc", EntryPoint = "geteuid")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

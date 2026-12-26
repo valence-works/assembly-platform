@@ -95,7 +95,7 @@ public sealed class AgentTests(AgentFixture platform) : IClassFixture<AgentFixtu
             sleep 600
             """;
         var program = new AgentProgram { Name = "deaf", Command = "bash", Arguments = ["-c", script] };
-        var process = AgentProcess.Start(AgentCommand.Write(program, Path.GetTempPath(), Guid.NewGuid()));
+        var process = AgentProcess.Start(AgentCommand.Write(program, Path.GetTempPath()));
         var work = process.WorkAsync("/", new McpServer("http", "assembly", new("http://localhost"), []), new('x', 200_000));
         await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
         Assert.False(work.IsCompleted);

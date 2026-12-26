@@ -14,16 +14,21 @@ internal static class AgentCommand
 
     /// <param name="program">What to start.</param>
     /// <param name="workspace">The folder of the workspace on this machine.</param>
-    /// <param name="sessionId">The session it is for.</param>
-    public static ProcessStartInfo Write(AgentProgram program, string workspace, Guid sessionId)
+    public static ProcessStartInfo Write(AgentProgram program, string workspace)
     {
         var start = program.Image is null
-            ? new ProcessStartInfo(program.Command, program.Arguments)
-            : AgentContainer.WriteCommand(program, workspace, sessionId);
+            ? WriteUncontained(program)
+            : AgentContainer.WriteCommand(program, workspace);
         start.WorkingDirectory = workspace;
         start.RedirectStandardInput = true;
         start.RedirectStandardOutput = true;
         start.RedirectStandardError = true;
+        return start;
+    }
+
+    private static ProcessStartInfo WriteUncontained(AgentProgram program)
+    {
+        var start = new ProcessStartInfo(program.Command, program.Arguments);
         start.Environment.Clear();
         foreach (var name in BasicEnvironment.Concat(program.Environment))
         {

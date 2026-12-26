@@ -49,9 +49,9 @@ internal sealed partial class AgentRun(
                 LogUncontained(work.Program.Name);
             }
 
-            await using var container = isContained ? await AgentContainer.ClaimAsync(session.Id) : null;
+            await using var container = isContained ? await AgentContainer.ClaimAsync(work.Workspace.Folder) : null;
             await using var process = AgentProcess.Start(
-                AgentCommand.Write(work.Program, work.Workspace.Folder, session.Id));
+                AgentCommand.Write(work.Program, work.Workspace.Folder));
             var ending = process.WorkAsync(
                 isContained ? AgentContainer.Workspace : work.Workspace.Folder,
                 DescribeAssembly(isContained, key),

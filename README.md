@@ -40,7 +40,7 @@ For front-end work, also run `npm --prefix src/web run dev`.
 ### Run the checks
 
 ```bash
-psql postgres --command "CREATE ROLE assembly_test LOGIN CREATEDB PASSWORD 'assembly_test'"
+psql postgres --command "CREATE ROLE assembly_test LOGIN CREATEDB CREATEROLE PASSWORD 'assembly_test'"
 scripts/check.sh
 ```
 

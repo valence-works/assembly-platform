@@ -49,8 +49,8 @@ internal sealed class Preparation(
         if (program.Image is not null && !await databasePassword.IsNeededAsync(cancellationToken))
         {
             throw new InvalidOperationException(
-                "Assembly's database lets anyone in without the right password, so an agent could change every "
-                + "decision. Change \"trust\" to \"scram-sha-256\" in PostgreSQL's pg_hba.conf.");
+                "Assembly's database has a password that everybody knows, or asks for none, so an agent could change "
+                + "every decision. See \"Protect the database\" in docs/agents.md.");
         }
     }
 

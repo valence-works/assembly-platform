@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Reflection;
 using AssemblyPlatform.Agents;
+using AssemblyPlatform.Data;
+using Npgsql;
 
 namespace AssemblyPlatform.IntegrationTests;
 
@@ -33,7 +35,7 @@ public sealed class ContainerTests
         await File.WriteAllTextAsync(secrets, "secret-in-a-file", TestContext.Current.CancellationToken);
         Environment.SetEnvironmentVariable("ASSEMBLY_TEST_SECRET", "secret-of-assembly");
         Environment.SetEnvironmentVariable("ASSEMBLY_TEST_KEY", "key-of-the-vendor");
-        var look = $"env; cat /proc/*/environ '{secrets}' ../secrets.json; ls -a / /var/run; grep CapEff /proc/self/status; touch made; true";
+        var look = $"env; cat /proc/*/environ '{secrets}' ../secrets.json; ls -a / /var/run; grep -E 'CapEff|NoNewPrivs' /proc/self/status; touch made; true";
         var program = new AgentProgram
         {
             Name = "curious",
@@ -43,40 +45,86 @@ public sealed class ContainerTests
             Environment = ["ASSEMBLY_TEST_KEY"],
         };
 
-        var seen = await RunAsync(AgentCommand.Write(program, workspace, Guid.NewGuid()));
+        var seen = await RunAsync(AgentCommand.Write(program, workspace));
 
         Assert.Contains("key-of-the-vendor", seen, StringComparison.Ordinal);
         Assert.DoesNotContain("secret", seen.Replace("secrets.json", "", StringComparison.Ordinal), StringComparison.Ordinal);
         Assert.DoesNotContain("docker.sock", seen, StringComparison.Ordinal);
         Assert.Contains("CapEff:\t0000000000000000", seen, StringComparison.Ordinal);
+        Assert.Contains("NoNewPrivs:\t1", seen, StringComparison.Ordinal);
         // Fails when the file belongs to somebody else than whoever runs Assembly.
         await File.AppendAllTextAsync(Path.Combine(workspace, "made"), "mine", TestContext.Current.CancellationToken);
         folder.Delete(recursive: true);
     }
 
+    /// <summary>The builder ignores that its input closes, so it outlives Assembly.</summary>
     [Fact]
-    public async Task A_container_ends_with_its_session()
+    public async Task Only_one_agent_is_ever_at_work_in_a_workspace()
     {
         await BuildImageAsync();
-        var program = new AgentProgram { Name = "deaf", Image = Image, Command = "sleep", Arguments = ["600"] };
-        var sessionId = Guid.NewGuid();
-        using var process = Process.Start(AgentCommand.Write(program, Path.GetTempPath(), sessionId))!;
-        while (await ListAsync(sessionId) == "")
-        {
-            Assert.False(process.HasExited, "The container did not start.");
-            await Task.Delay(100, TestContext.Current.CancellationToken);
-        }
+        await using var server = await ServerProcess.StartContainedAsync(
+            Image, ("good", []), ("deaf", ["--stall", "--linger"]));
+        var team = await TestTeam.CreateRunningAsync(
+            server.Founder, await server.CreateRepositoryAsync(), new { startOfWork = "RightAway" }, "deaf", "deaf");
+        var building = await team.WaitForSessionAsync("Build", seconds: 60);
+        var workspace = Path.Combine(server.Workspaces, "tasks", $"{building.TaskId}");
+        var first = await WaitForContainersAsync(workspace, containers => containers != "");
 
-        process.Kill();
-        Assert.NotEqual("", await ListAsync(sessionId));
+        await server.KillAndRestartAsync();
 
-        await (await AgentContainer.ClaimAsync(sessionId)).DisposeAsync();
+        var second = await WaitForContainersAsync(workspace, containers => containers != "" && containers.Trim() != first);
+        Assert.DoesNotContain(first, second, StringComparison.Ordinal);
 
-        Assert.Equal("", await ListAsync(sessionId));
+        await team.PauseAsync(isPaused: true);
+
+        await WaitForContainersAsync(workspace, containers => containers == "");
     }
 
-    private static Task<string> ListAsync(Guid sessionId) =>
-        RunAsync(new("docker", ["ps", "--quiet", "--filter", $"name=assembly-{sessionId}"]));
+    [Theory]
+    [InlineData("assembly", false)]
+    [InlineData("something else", true)]
+    public async Task A_password_that_everybody_knows_does_not_count(string password, bool isNeeded)
+    {
+        await using var database = new TestDatabase();
+        await database.CreateAsync();
+        var role = $"assembly_test_{Guid.NewGuid():N}";
+        await using var owner = NpgsqlDataSource.Create(database.ConnectionString);
+        await RunSqlAsync(owner, $"CREATE ROLE {role} LOGIN PASSWORD '{password}'");
+        try
+        {
+            await using var source = NpgsqlDataSource.Create(
+                new NpgsqlConnectionStringBuilder(database.ConnectionString) { Username = role, Password = password });
+
+            Assert.Equal(
+                isNeeded, await new DatabasePassword(source).IsNeededAsync(TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            await RunSqlAsync(owner, $"DROP ROLE {role}");
+        }
+    }
+
+    private static async Task RunSqlAsync(NpgsqlDataSource database, string sql)
+    {
+        await using var command = database.CreateCommand(sql);
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+    }
+
+    private static async Task<string> WaitForContainersAsync(string workspace, Predicate<string> isReached)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(60);
+        while (true)
+        {
+            var containers = await RunAsync(new("docker", ["ps", "--quiet", "--filter", $"volume={workspace}"]));
+            if (isReached(containers))
+            {
+                return containers.Trim();
+            }
+
+            Assert.True(DateTime.UtcNow < deadline, $"Containers at work: {containers}");
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+        }
+    }
 
     private static async Task BuildImageAsync()
     {
