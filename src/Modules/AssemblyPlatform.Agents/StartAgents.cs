@@ -14,7 +14,7 @@ internal sealed class StartAgents(
     {
         if (settings.Value.Programs.Count > 0)
         {
-            await runs.RemoveLeftoversAsync(settings.Value);
+            await runs.RemoveLeftoversAsync(settings.Value.WorkspaceFolder);
             (await briefings.ListActiveAsync(cancellationToken)).ForEach(runs.Start);
         }
     }

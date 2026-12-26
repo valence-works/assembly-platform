@@ -30,14 +30,13 @@ internal sealed partial class AgentRuns(IServiceScopeFactory scopes, ILogger<Age
     private bool hasRemovedLeftovers;
 
     /// <summary>Once, before the first agent starts, ends those of an Assembly that was killed.</summary>
-    public async Task RemoveLeftoversAsync(AgentSettings settings)
+    public async Task RemoveLeftoversAsync(string workspaces)
     {
-        if (!hasRemovedLeftovers && settings.Programs.Exists(program => program.Image is not null))
+        if (!hasRemovedLeftovers)
         {
-            await AgentContainer.RemoveLeftoversAsync(settings.WorkspaceFolder);
+            await AgentContainer.RemoveLeftoversAsync(workspaces);
+            hasRemovedLeftovers = true;
         }
-
-        hasRemovedLeftovers = true;
     }
 
     /// <summary>Starts an agent for this session unless one already runs, and does not wait for it.</summary>

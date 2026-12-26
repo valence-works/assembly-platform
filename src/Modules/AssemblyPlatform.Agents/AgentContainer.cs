@@ -37,7 +37,7 @@ internal sealed class AgentContainer(string workspace) : IAsyncDisposable
         }
         catch (Win32Exception)
         {
-            return; // Docker is not here. Starting an agent tells the founder.
+            return; // Docker is not here, so its containers are not either.
         }
 
         var inside = Path.TrimEndingDirectorySeparator(workspaces) + Path.DirectorySeparatorChar;
@@ -53,10 +53,10 @@ internal sealed class AgentContainer(string workspace) : IAsyncDisposable
 
     /// <summary>
     /// Git in the container serves the code, so that a link which the agent made leads to nothing of this machine.
-    /// "./" is its workspace.
+    /// "./" is its workspace. Without the variable, git there only serves the newest commit of a branch.
     /// </summary>
     public static CodeLocation FindCode(string workspace) =>
-        new("./", $"docker exec --interactive {WriteName(workspace)} git-upload-pack");
+        new("./", $"docker exec --interactive --env GIT_PROTOCOL {WriteName(workspace)} git-upload-pack");
 
     public static Uri FindAssembly(Uri url) =>
         url.IsLoopback ? new UriBuilder(url) { Host = ThisMachine }.Uri : url;
