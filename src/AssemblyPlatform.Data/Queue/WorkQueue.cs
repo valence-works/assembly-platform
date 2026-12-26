@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 namespace AssemblyPlatform.Data.Queue;
@@ -6,7 +7,7 @@ namespace AssemblyPlatform.Data.Queue;
 /// The PostgreSQL queue. SKIP LOCKED keeps two workers off the same item, and running inside the
 /// caller's transaction means a step and the change that caused it are saved together or not at all.
 /// </summary>
-public sealed class WorkQueue(DatabaseConnection connection)
+public sealed class WorkQueue(DatabaseConnection connection, QueueDbContext database)
 {
     public const int MaximumAttempts = 5;
 
@@ -26,6 +27,27 @@ public sealed class WorkQueue(DatabaseConnection connection)
             kind,
             subjectId);
         await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    /// <summary>Steps that failed so often that nobody tries them any more, oldest first.</summary>
+    public Task<List<QueueItem>> ListStoppedAsync(CancellationToken cancellationToken) =>
+        database.Items
+            .AsNoTracking()
+            .Where(item => item.Attempts >= MaximumAttempts)
+            .OrderBy(item => item.Id)
+            .ToListAsync(cancellationToken);
+
+    /// <summary>Gives a stopped step a fresh start. Returns false when it is not stopped, or no longer.</summary>
+    public async Task<bool> RestartAsync(long id, CancellationToken cancellationToken)
+    {
+        await using var command = Command(
+            """
+            UPDATE queue.items SET attempts = 0, last_error = NULL, available_at = now()
+            WHERE id = $1 AND attempts >= $2
+            """,
+            id,
+            MaximumAttempts);
+        return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
     }
 
     /// <summary>What the next due item is about. Another worker may take it first.</summary>

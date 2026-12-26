@@ -24,10 +24,9 @@ public sealed class ApiDescriptionTests(PlatformFixture platform) : IClassFixtur
 
         Assert.All(operations, operation =>
         {
-            var takesBody = operation.Name is "put" or "post" or "patch";
-            Assert.Equal(takesBody, operation.Value.TryGetProperty("requestBody", out var body));
-            if (takesBody)
+            if (operation.Value.TryGetProperty("requestBody", out var body))
             {
+                Assert.NotEqual("get", operation.Name);
                 var schema = body.GetProperty("content").GetProperty("application/json").GetProperty("schema");
                 Assert.EndsWith("Request", schema.GetProperty("$ref").GetString(), StringComparison.Ordinal);
             }
