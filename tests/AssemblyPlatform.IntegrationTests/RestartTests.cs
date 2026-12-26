@@ -29,6 +29,8 @@ public sealed class RestartTests
         await team.PickProgramAsync(stalled.AgentId, "good"); // It has the second task too.
         (await team.InterveneAsync("ReplaceAgent", stalled.TaskId)).EnsureSuccessStatusCode();
         await team.WaitForSessionAsync("Review", seconds: 60);
+        // Killed before it ended, the builder would submit another version.
+        await team.WaitForEndAsync(await team.WaitForSessionAsync("Build", number: 2));
         await server.KillAndRestartAsync();
         var outcome = await team.WaitForOutcomeAsync(outcome => outcome.State == "Ready");
 
@@ -39,7 +41,11 @@ public sealed class RestartTests
         Assert.All(building.Where(session => session.AgentId == other), session => Assert.Equal("Finished", session.State));
         Assert.Contains(
             await team.ListRequestsAsync(),
-            request => request is { Action: "ApproveReview", Refusal: not null } && request.AgentId == other);
+            request => request is
+            {
+                Action: "ApproveReview",
+                Refusal: "You worked on this task, so another agent has to review it.",
+            } && request.AgentId == other);
         Assert.Equal(4, (await ReadResultAsync(server, outcome)).Split('\n').Length);
     }
 

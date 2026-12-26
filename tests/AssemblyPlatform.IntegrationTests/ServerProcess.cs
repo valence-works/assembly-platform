@@ -52,13 +52,16 @@ internal sealed class ServerProcess : IAsyncDisposable
     public static async Task<ServerProcess> StartAsync(params (string Name, string[] Habits)[] programs)
     {
         var server = new ServerProcess(programs);
-        await server.database.CreateAsync();
-        using var migration = server.Run("migrate");
-        await migration.WaitForExitAsync();
-        Assert.Equal(0, migration.ExitCode);
-        await server.StartAsync();
-        await server.Founder.GetAsync(new Uri($"sign-in?key={PlatformFixture.SignInKey}", UriKind.Relative));
-        return server;
+        try
+        {
+            await server.PrepareAsync();
+            return server;
+        }
+        catch
+        {
+            await server.DisposeAsync();
+            throw;
+        }
     }
 
     /// <summary>Stops it without a chance to finish anything, and starts it again.</summary>
@@ -81,6 +84,16 @@ internal sealed class ServerProcess : IAsyncDisposable
         Founder.Dispose();
         await database.DisposeAsync();
         folder.Delete(recursive: true);
+    }
+
+    private async Task PrepareAsync()
+    {
+        await database.CreateAsync();
+        using var migration = Run("migrate");
+        await migration.WaitForExitAsync();
+        Assert.Equal(0, migration.ExitCode);
+        await StartAsync();
+        await Founder.GetAsync(new Uri($"sign-in?key={PlatformFixture.SignInKey}", UriKind.Relative));
     }
 
     private async Task StartAsync()

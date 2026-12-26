@@ -93,7 +93,8 @@ internal sealed class TestTeam
         (Role, Agent) = await AddAgentToAsync(Organization, ["Plan", "Assign"], "Lead");
         foreach (var program in builderPrograms)
         {
-            var (_, builder) = await AddAgentToAsync(Organization, ["Submit"], "Builder");
+            // May approve, but not report findings, so a builder never gets a review to do.
+            var (_, builder) = await AddAgentToAsync(Organization, ["Submit", "ApproveReview"], "Builder");
             await PickProgramAsync(builder, program);
         }
 
@@ -250,6 +251,16 @@ internal sealed class TestTeam
         }
     }
 
+    public async Task WaitForEndAsync(SessionView session)
+    {
+        var deadline = DateTime.UtcNow + WorkerDeadline;
+        while ((await ListSessionsAsync()).Single(other => other.Id == session.Id).State == "Active")
+        {
+            Assert.True(DateTime.UtcNow < deadline, "The session did not end.");
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
+    }
+
     /// <summary>Waits for agents that work by themselves, which takes longer than the worker alone.</summary>
     public async Task<OutcomeView> WaitForOutcomeAsync(Predicate<OutcomeView> isReached)
     {
@@ -370,7 +381,9 @@ internal sealed class TestTeam
     public async Task<TResult> UseAsync<TService, TResult>(Func<TService, Task<TResult>> action)
         where TService : notnull
     {
-        await using var scope = await platform!.Services.GetRequiredService<PlatformShell>().BeginScopeAsync(default);
+        var services = platform?.Services
+            ?? throw new InvalidOperationException("A test cannot look inside a program of its own.");
+        await using var scope = await services.GetRequiredService<PlatformShell>().BeginScopeAsync(default);
         return await action(scope.ServiceProvider.GetRequiredService<TService>());
     }
 
