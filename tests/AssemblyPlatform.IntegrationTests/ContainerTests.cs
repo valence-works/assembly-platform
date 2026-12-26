@@ -2,6 +2,10 @@ using System.Diagnostics;
 using System.Reflection;
 using AssemblyPlatform.Agents;
 using AssemblyPlatform.Data;
+using AssemblyPlatform.Organizations.Contracts;
+using AssemblyPlatform.Repositories;
+using AssemblyPlatform.Repositories.Contracts;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace AssemblyPlatform.IntegrationTests;
@@ -23,6 +27,19 @@ public sealed class ContainerTests
 
         // The last one may still be on its way out.
         Assert.DoesNotContain(await team.ListSessionsAsync(), session => session.State == "Failed");
+    }
+
+    /// <summary>Git on this machine would not find the commit.</summary>
+    [Fact]
+    public async Task Submitted_code_comes_from_inside_the_container()
+    {
+        await BuildImageAsync();
+        await using var server = await ServerProcess.StartContainedAsync(Image, ("hidden", ["--hide-history"]));
+        var team = await TestTeam.CreateRunningAsync(
+            server.Founder, await server.CreateRepositoryAsync(), new { startOfWork = "RightAway" }, "hidden", "hidden");
+
+        // Nobody reviews what was not submitted.
+        await team.WaitForSessionAsync("Review", seconds: 60);
     }
 
     [Fact]
@@ -57,7 +74,10 @@ public sealed class ContainerTests
         folder.Delete(recursive: true);
     }
 
-    /// <summary>The builder ignores that its input closes, so it outlives Assembly.</summary>
+    /// <summary>
+    /// The builder ignores that its input closes, so it outlives Assembly. So does an agent whose session ended while
+    /// Assembly was down, and nobody comes back to its workspace.
+    /// </summary>
     [Fact]
     public async Task Only_one_agent_is_ever_at_work_in_a_workspace()
     {
@@ -69,15 +89,73 @@ public sealed class ContainerTests
         var building = await team.WaitForSessionAsync("Build", seconds: 60);
         var workspace = Path.Combine(server.Workspaces, "tasks", $"{building.TaskId}");
         var first = await WaitForContainersAsync(workspace, containers => containers != "");
+        var left = Path.Combine(server.Workspaces, "sessions", "left");
+        await using var leftover = await StartSleepingAsync(left);
 
         await server.KillAndRestartAsync();
 
         var second = await WaitForContainersAsync(workspace, containers => containers != "" && containers.Trim() != first);
         Assert.DoesNotContain(first, second, StringComparison.Ordinal);
+        await WaitForContainersAsync(left, containers => containers == "");
 
         await team.PauseAsync(isPaused: true);
 
         await WaitForContainersAsync(workspace, containers => containers == "");
+    }
+
+    /// <summary>An agent can make its workspace point at any folder, such as another repository of the founder.</summary>
+    [Fact]
+    public async Task A_link_out_of_the_workspace_leads_nowhere()
+    {
+        await BuildImageAsync();
+        var folder = Directory.CreateTempSubdirectory("assembly-container-").FullName;
+        var origin = Path.Combine(folder, "origin");
+        var secret = Path.Combine(folder, "secret");
+        var workspace = Path.Combine(folder, "workspace");
+        await TestGit.CreateRepositoryAsync(origin);
+        var repository = new ProjectRepository(Guid.NewGuid(), new Uri(origin).AbsoluteUri);
+        using var gitHub = new GitHub(Options.Create(new GitHubSettings()));
+        var sourceCode = new SourceCode(
+            Options.Create(new RepositorySettings { Folder = Path.Combine(folder, "copies") }), gitHub);
+        // Has the same beginning, so Assembly has no other reason to refuse it.
+        await sourceCode.CopyToAsync(repository, null, secret, TestContext.Current.CancellationToken);
+        var commit = await TestGit.CommitAsync(secret, "secret");
+        await sourceCode.CopyToAsync(repository, null, workspace, TestContext.Current.CancellationToken);
+        var older = await TestGit.CommitAsync(workspace, "older");
+        await TestGit.CommitAsync(workspace, "newer");
+        await using var container = await StartSleepingAsync(workspace);
+        Assert.Null(await KeepAsync(AgentContainer.FindCode(workspace), older));
+
+        Directory.Delete(Path.Combine(workspace, ".git"), recursive: true);
+        await File.WriteAllTextAsync(
+            Path.Combine(workspace, ".git"), $"gitdir: {secret}/.git", TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            "That commit is not in your workspace. Commit your work first.",
+            await KeepAsync(AgentContainer.FindCode(workspace), commit));
+        // Git on this machine follows the link and copies what it finds.
+        Assert.Null(await KeepAsync(new(workspace), commit));
+        Directory.Delete(folder, recursive: true);
+
+        Task<string?> KeepAsync(CodeLocation code, string version) =>
+            sourceCode.KeepAsync(repository.Id, code, version, null, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Cleaning_up_leaves_the_agents_of_another_Assembly_alone()
+    {
+        await BuildImageAsync();
+        var folder = Directory.CreateTempSubdirectory("assembly-container-");
+        var left = Path.Combine(folder.FullName, "workspaces", "left");
+        var elsewhere = Path.Combine(folder.FullName, "workspaces-elsewhere", "busy");
+        await using var ours = await StartSleepingAsync(left);
+        await using var theirs = await StartSleepingAsync(elsewhere);
+
+        await AgentContainer.RemoveLeftoversAsync(Path.Combine(folder.FullName, "workspaces"));
+
+        await WaitForContainersAsync(left, containers => containers == "");
+        Assert.NotEqual("", await WaitForContainersAsync(elsewhere, _ => true));
+        folder.Delete(recursive: true);
     }
 
     [Theory]
@@ -102,6 +180,15 @@ public sealed class ContainerTests
         {
             await RunSqlAsync(owner, $"DROP ROLE {role}");
         }
+    }
+
+    private static async Task<AgentContainer> StartSleepingAsync(string workspace)
+    {
+        Directory.CreateDirectory(workspace);
+        var program = new AgentProgram { Name = "asleep", Image = Image, Command = "sleep", Arguments = ["600"] };
+        using var _ = Process.Start(AgentCommand.Write(program, workspace));
+        await WaitForContainersAsync(workspace, containers => containers != "");
+        return new AgentContainer(workspace);
     }
 
     private static async Task RunSqlAsync(NpgsqlDataSource database, string sql)

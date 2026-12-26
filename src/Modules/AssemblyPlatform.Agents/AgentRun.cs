@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using AssemblyPlatform.Repositories.Contracts;
 using AssemblyPlatform.Work.Contracts;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -40,20 +41,21 @@ internal sealed partial class AgentRun(
     private async Task<SessionEnd> WorkAsync(ActiveSession session, CancellationToken stopping)
     {
         using var work = await preparation.PrepareAsync(session, stopping);
-        var (key, signOut) = runs.SignIn(new SignedInAgent(session.Id, work.Briefing, work.Workspace));
+        var isContained = work.Program.Image is not null;
+        var folder = work.Workspace.Folder;
+        var code = isContained ? AgentContainer.FindCode(folder) : new CodeLocation(folder);
+        var (key, signOut) = runs.SignIn(new SignedInAgent(session.Id, work.Briefing, work.Workspace, code));
         using (signOut)
         {
-            var isContained = work.Program.Image is not null;
             if (!isContained)
             {
                 LogUncontained(work.Program.Name);
             }
 
-            await using var container = isContained ? await AgentContainer.ClaimAsync(work.Workspace.Folder) : null;
-            await using var process = AgentProcess.Start(
-                AgentCommand.Write(work.Program, work.Workspace.Folder));
+            await using var container = isContained ? new AgentContainer(folder) : null;
+            await using var process = AgentProcess.Start(AgentCommand.Write(work.Program, folder));
             var ending = process.WorkAsync(
-                isContained ? AgentContainer.Workspace : work.Workspace.Folder,
+                isContained ? AgentContainer.Workspace : folder,
                 DescribeAssembly(isContained, key),
                 work.Instructions);
             return await WatchAsync(session, work.Program, process, ending, stopping);

@@ -23,7 +23,7 @@ docker build --build-arg AGENT=@agentclientprotocol/claude-agent-acp --tag assem
 | OpenCode | `opencode-ai` | `opencode acp` | the one of your model's vendor |
 
 The image has git, the .NET SDK and Node.js. Agents build and test your project in it, so add what else that takes
-to `containers/agent/Dockerfile`, or use an image of your own. Assembly never downloads an image by itself.
+to `containers/agent/Dockerfile`, or use an image of your own that has git too. Assembly never downloads an image by itself.
 
 On 26 December 2026 all five started in this image and spoke Assembly's protocol, and all but Copilot opened a session.
 Copilot first wants a real account. None has done real work for Assembly yet, because that takes an account.

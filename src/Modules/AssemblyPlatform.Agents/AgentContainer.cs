@@ -1,16 +1,20 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
+using AssemblyPlatform.Repositories.Contracts;
 
 namespace AssemblyPlatform.Agents;
 
 /// <summary>
 /// The container one agent works in. It holds the workspace and what the image brought along, and nothing else of
-/// this machine. Its network is open, because an agent needs its vendor.
+/// this machine. Its network is open, because an agent needs its vendor. Disposing ends the agent, also when it
+/// ignores everything else.
 /// </summary>
-internal sealed class AgentContainer : IAsyncDisposable
+/// <remarks>Its name belongs to the workspace, so Docker refuses to start a second agent in one.</remarks>
+internal sealed class AgentContainer(string workspace) : IAsyncDisposable
 {
     /// <summary>Where the agent sees its workspace.</summary>
     public const string Workspace = "/workspace";
@@ -18,20 +22,41 @@ internal sealed class AgentContainer : IAsyncDisposable
     /// <summary>The name of this machine inside the container.</summary>
     private const string ThisMachine = "host.docker.internal";
 
-    private readonly string name;
+    /// <summary>Says which workspace of this machine a container has.</summary>
+    private const string Label = "assembly.workspace";
 
-    private AgentContainer(string workspace) => name = WriteName(workspace);
+    /// <summary>Ends agents that were still at work when Assembly was killed.</summary>
+    /// <param name="workspaces">The folder that holds every workspace. Another Assembly has another one.</param>
+    public static async Task RemoveLeftoversAsync(string workspaces)
+    {
+        string containers;
+        try
+        {
+            containers = await RunAsync(
+                ["ps", "--filter", $"label={Label}", "--format", $"{{{{.ID}}}} {{{{.Label \"{Label}\"}}}}"]);
+        }
+        catch (Win32Exception)
+        {
+            return; // Docker is not here, so its containers are not either.
+        }
+
+        var inside = Path.TrimEndingDirectorySeparator(workspaces) + Path.DirectorySeparatorChar;
+        foreach (var container in containers.Split('\n'))
+        {
+            if (container.Split(' ', 2) is [var id, var workspace]
+                && workspace.StartsWith(inside, StringComparison.Ordinal))
+            {
+                await RunAsync(["rm", "--force", id]);
+            }
+        }
+    }
 
     /// <summary>
-    /// Removes what was still at work in this workspace when Assembly was killed. The name belongs to the workspace,
-    /// so when that fails, Docker refuses to start a second agent in it. Disposing ends the agent, also when it ignores everything else.
+    /// Git in the container serves the code, so that a link which the agent made leads to nothing of this machine.
+    /// "./" is its workspace. Without the variable, git there only serves the newest commit of a branch.
     /// </summary>
-    public static async Task<AgentContainer> ClaimAsync(string workspace)
-    {
-        var container = new AgentContainer(workspace);
-        await container.DisposeAsync();
-        return container;
-    }
+    public static CodeLocation FindCode(string workspace) =>
+        new("./", $"docker exec --interactive --env GIT_PROTOCOL {WriteName(workspace)} git-upload-pack");
 
     public static Uri FindAssembly(Uri url) =>
         url.IsLoopback ? new UriBuilder(url) { Host = ThisMachine }.Uri : url;
@@ -42,6 +67,7 @@ internal sealed class AgentContainer : IAsyncDisposable
         [
             "run", "--rm", "--interactive", "--init",
             "--name", WriteName(workspace),
+            "--label", $"{Label}={workspace}",
 
             // A name that is not on this machine may belong to a stranger elsewhere.
             "--pull", "never",
@@ -69,14 +95,18 @@ internal sealed class AgentContainer : IAsyncDisposable
         return Docker(arguments);
     }
 
-    public async ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync() => await RunAsync(["rm", "--force", WriteName(workspace)]);
+
+    /// <summary>Returns what Docker printed. When Docker fails, starting an agent says why.</summary>
+    private static async Task<string> RunAsync(List<string> arguments)
     {
-        var command = Docker(["rm", "--force", name]);
+        var command = Docker(arguments);
         command.RedirectStandardOutput = true;
         command.RedirectStandardError = true;
-        using var removal = Process.Start(command)!;
-        await Task.WhenAll(removal.StandardOutput.ReadToEndAsync(), removal.StandardError.ReadToEndAsync());
-        await removal.WaitForExitAsync();
+        using var docker = Process.Start(command)!;
+        var output = docker.StandardOutput.ReadToEndAsync();
+        await Task.WhenAll(output, docker.StandardError.ReadToEndAsync(), docker.WaitForExitAsync());
+        return await output;
     }
 
     [SuppressMessage(

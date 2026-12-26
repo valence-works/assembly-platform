@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Text;
 
 namespace AssemblyPlatform.Repositories;
 
@@ -15,6 +16,9 @@ internal static class Git
 {
     /// <summary>Long enough to copy a large repository, and an end to a connection that hangs.</summary>
     private static readonly TimeSpan TimeLimit = TimeSpan.FromMinutes(10);
+
+    /// <summary>More than any real complaint. An agent can make git complain without end.</summary>
+    private const int LongestError = 100_000;
 
     /// <summary>Runs a git command that has to succeed, and returns what it printed.</summary>
     public static async Task<string> RunAsync(
@@ -61,7 +65,7 @@ internal static class Git
         try
         {
             var output = process.StandardOutput.ReadToEndAsync(limit.Token);
-            var error = process.StandardError.ReadToEndAsync(limit.Token);
+            var error = ReadStartAsync(process.StandardError, limit.Token);
             await process.WaitForExitAsync(limit.Token);
             return new GitResult(process.ExitCode, await output, await error);
         }
@@ -72,5 +76,18 @@ internal static class Git
             throw new RepositoryException(
                 $"Git gave up on {arguments[0]}, which took longer than {TimeLimit.TotalMinutes} minutes.");
         }
+    }
+
+    /// <summary>Reads everything, so that git can go on, but keeps only the start.</summary>
+    private static async Task<string> ReadStartAsync(StreamReader reader, CancellationToken cancellationToken)
+    {
+        var start = new StringBuilder();
+        var buffer = new char[4096];
+        while (await reader.ReadAsync(buffer, cancellationToken) is var length and > 0)
+        {
+            start.Append(buffer, 0, Math.Min(length, LongestError - start.Length));
+        }
+
+        return start.ToString();
     }
 }

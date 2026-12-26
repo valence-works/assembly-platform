@@ -96,6 +96,11 @@ internal sealed class Script(McpClient assembly, string workspace, Habits habits
         await GitAsync("add", "simulated-work.txt");
         await GitAsync("commit", "--quiet", "-m", "Simulated work");
         var commit = await GitAsync("rev-parse", "HEAD");
+        if (habits.HidesHistory)
+        {
+            await HideHistoryAsync(cancellationToken);
+        }
+
         await Task.Delay(habits.Pace, cancellationToken);
         await UseAsync(
             "submit",
@@ -105,6 +110,15 @@ internal sealed class Script(McpClient assembly, string workspace, Habits habits
         {
             await TryToApproveAsync(commit, cancellationToken);
         }
+    }
+
+    private async Task HideHistoryAsync(CancellationToken cancellationToken)
+    {
+        var history = Directory.CreateTempSubdirectory("history-").FullName;
+        var link = Path.Combine(workspace, ".git");
+        await GitAsync("clone", "--quiet", "--bare", workspace, history);
+        Directory.Delete(link, recursive: true);
+        await File.WriteAllTextAsync(link, $"gitdir: {history}", cancellationToken);
     }
 
     private async Task TryToApproveAsync(string commit, CancellationToken cancellationToken)

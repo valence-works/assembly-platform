@@ -156,6 +156,17 @@ public sealed class SourceCodeTests : IAsyncLifetime
         return workspace;
     }
 
+    [Fact]
+    public async Task Git_that_complains_without_end_does_not_fill_the_memory()
+    {
+        string[] complain = ["-c", "alias.complain=!yes | head -c 1000000 >&2", "complain"];
+
+        var result = await Git.TryRunAsync(Origin, complain, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(100_000, result.Error.Length);
+    }
+
     private Task<string?> KeepAsync(string workspace, string commit, string? startCommit = null) =>
-        sourceCode.KeepAsync(repository.Id, workspace, commit, startCommit, default);
+        sourceCode.KeepAsync(repository.Id, new(workspace), commit, startCommit, default);
 }

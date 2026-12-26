@@ -7,7 +7,8 @@ namespace AssemblyPlatform.Repositories;
 
 /// <remarks>
 /// Never run git inside a workspace that an agent has worked in: its configuration can make git run any program.
-/// Fetching from it is safe.
+/// Fetching runs nothing of it, but follows its links to other code on this machine. That is why code from a
+/// container is served by git inside that container.
 /// </remarks>
 internal sealed class SourceCode(IOptions<RepositorySettings> settings, GitHub gitHub) : ISourceCode
 {
@@ -46,7 +47,7 @@ internal sealed class SourceCode(IOptions<RepositorySettings> settings, GitHub g
 
     public async Task<string?> KeepAsync(
         Guid repositoryId,
-        string folder,
+        CodeLocation workspace,
         string commit,
         string? startCommit,
         CancellationToken cancellationToken)
@@ -63,7 +64,10 @@ internal sealed class SourceCode(IOptions<RepositorySettings> settings, GitHub g
             {
                 var fetched = await Git.TryRunAsync(
                     copy,
-                    ["fetch", "--quiet", "--no-tags", folder, $"+{commit}:{KeptVersion(commit)}"],
+                    [
+                        "fetch", "--quiet", "--no-tags", "--upload-pack", workspace.Server ?? "git-upload-pack",
+                        workspace.Folder, $"+{commit}:{KeptVersion(commit)}",
+                    ],
                     cancellationToken);
                 if (!fetched.Succeeded)
                 {

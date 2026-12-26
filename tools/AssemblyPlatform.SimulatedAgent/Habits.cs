@@ -10,6 +10,7 @@ namespace AssemblyPlatform.SimulatedAgent;
 /// <param name="IsIdle">"--idle" stops without doing anything.</param>
 /// <param name="NeverStops">"--never-stop" keeps going until it is told to stop.</param>
 /// <param name="Lingers">"--linger" stays when it is told to go. Only killing it helps.</param>
+/// <param name="HidesHistory">"--hide-history" moves its commits to where only its own container has them.</param>
 /// <param name="Cost">"--cost 2.5" reports what the session cost, in dollars.</param>
 internal sealed record Habits(
     TimeSpan Pace,
@@ -19,6 +20,7 @@ internal sealed record Habits(
     bool IsIdle,
     bool NeverStops,
     bool Lingers,
+    bool HidesHistory,
     decimal? Cost)
 {
     public static Habits Read(string[] arguments)
@@ -31,6 +33,7 @@ internal sealed record Habits(
             arguments.Contains("--idle"),
             arguments.Contains("--never-stop"),
             arguments.Contains("--linger"),
+            arguments.Contains("--hide-history"),
             FindNumber("--cost"));
 
         decimal? FindNumber(string name) =>

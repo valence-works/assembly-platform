@@ -41,7 +41,7 @@ public sealed class GitHubFixture : PlatformFixture
         var workspace = Path.Combine(folder.FullName, Guid.NewGuid().ToString("N"));
         await sourceCode.CopyToAsync(repository, start, workspace, default);
         var commit = await TestGit.CommitAsync(workspace, Guid.NewGuid().ToString("N"));
-        Assert.Null(await sourceCode.KeepAsync(repository.Id, workspace, commit, start, default));
+        Assert.Null(await sourceCode.KeepAsync(repository.Id, new(workspace), commit, start, default));
         return commit;
     }
 
