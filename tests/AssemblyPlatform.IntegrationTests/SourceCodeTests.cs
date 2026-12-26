@@ -157,5 +157,5 @@ public sealed class SourceCodeTests : IAsyncLifetime
     }
 
     private Task<string?> KeepAsync(string workspace, string commit, string? startCommit = null) =>
-        sourceCode.KeepAsync(repository.Id, workspace, commit, startCommit, default);
+        sourceCode.KeepAsync(repository.Id, new(workspace), commit, startCommit, default);
 }

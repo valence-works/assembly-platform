@@ -131,6 +131,6 @@ internal sealed class AssemblyTools(
     private Task<string?> KeepAsync(SignedInAgent agent, string commit, CancellationToken cancellationToken) =>
         agent.Workspace.Repositories.TryGetValue(".", out var repository)
             ? sourceCode.KeepAsync(
-                repository.Id, agent.Workspace.Folder, commit, agent.Briefing.StartCommit, cancellationToken)
+                repository.Id, agent.Code, commit, agent.Briefing.StartCommit, cancellationToken)
             : Task.FromResult<string?>("There is no code to submit in this session.");
 }

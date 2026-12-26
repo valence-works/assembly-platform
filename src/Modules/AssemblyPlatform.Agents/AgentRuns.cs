@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using AssemblyPlatform.Repositories.Contracts;
 using AssemblyPlatform.Work.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -10,7 +11,12 @@ namespace AssemblyPlatform.Agents;
 /// <param name="SessionId">The session it works in.</param>
 /// <param name="Briefing">What it was told.</param>
 /// <param name="Workspace">The folder it works in, on this machine.</param>
-internal sealed record SignedInAgent(Guid SessionId, SessionBriefing Briefing, Workspace Workspace);
+/// <param name="Code">Where to get what it commits.</param>
+internal sealed record SignedInAgent(
+    Guid SessionId,
+    SessionBriefing Briefing,
+    Workspace Workspace,
+    CodeLocation Code);
 
 /// <summary>
 /// The agents that run right now. Lives in memory only: after a restart none of them does, and
@@ -21,6 +27,18 @@ internal sealed partial class AgentRuns(IServiceScopeFactory scopes, ILogger<Age
     private readonly ConcurrentDictionary<Guid, Task> running = new();
     private readonly ConcurrentDictionary<string, SignedInAgent> signedIn = new();
     private readonly CancellationTokenSource stopping = new();
+    private bool hasRemovedLeftovers;
+
+    /// <summary>Once, before the first agent starts, ends those of an Assembly that was killed.</summary>
+    public async Task RemoveLeftoversAsync(AgentSettings settings)
+    {
+        if (!hasRemovedLeftovers && settings.Programs.Exists(program => program.Image is not null))
+        {
+            await AgentContainer.RemoveLeftoversAsync(settings.WorkspaceFolder);
+        }
+
+        hasRemovedLeftovers = true;
+    }
 
     /// <summary>Starts an agent for this session unless one already runs, and does not wait for it.</summary>
     public void Start(ActiveSession session)

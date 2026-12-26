@@ -9,7 +9,8 @@ instead of a model.
 
 ## Run it
 
-You need the .NET 10 SDK, Node.js 22 and PostgreSQL 16.
+You need the .NET 10 SDK, Node.js 22 and PostgreSQL 16 or newer. In an older PostgreSQL, whoever knows the
+[account for tests](#run-the-checks) can take over every other one.
 
 ```bash
 password=$(openssl rand -hex 16)

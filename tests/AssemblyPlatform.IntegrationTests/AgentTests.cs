@@ -23,6 +23,8 @@ public sealed class AgentTests(AgentFixture platform) : IClassFixture<AgentFixtu
             Assert.Equal(["SentBack", "Approved"], submissions.Select(submission => submission.State));
         }
 
+        // The outcome is ready as soon as the last reviewer approves, which is just before that reviewer is done.
+        await team.WaitForEndAsync((await team.ListSessionsAsync())[^1]);
         Assert.All(await team.ListSessionsAsync(), session => Assert.Equal("Finished", session.State));
         Assert.Equal(
             4, (await ReadResultAsync(outcome, "simulated-work.txt")).Split('\n').Length);
