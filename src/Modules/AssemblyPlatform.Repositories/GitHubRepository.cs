@@ -27,5 +27,9 @@ internal sealed record GitHubRepository(string Owner, string Name)
         return repository is not null;
     }
 
+    /// <summary>Whether this is the address of one of its pull requests.</summary>
+    public bool HasPullRequest(string url) =>
+        url.StartsWith($"{Host}{this}/pull/", StringComparison.OrdinalIgnoreCase);
+
     public override string ToString() => $"{Owner}/{Name}";
 }

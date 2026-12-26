@@ -8,6 +8,7 @@ Agents never push. Assembly does, with a token that they do not get.
 2. Store it: `dotnet user-secrets set GitHub:Token <token> --project src/AssemblyPlatform.Host`. Anywhere else, set
    the environment variable `GitHub__Token`.
 3. Add the repository to a project by its address, such as `https://github.com/you/shop`. It needs a first commit.
+   When it moves, change its address there. Unfinished outcomes go on at the new one.
 
 **An agent that runs directly on your machine can read that token,** because it can read all your files. Use a
 [container](agents.md#use-a-container) for anything but a repository you trust.
@@ -42,3 +43,5 @@ rebased one. Git uses the access that is set up on your machine.
 
 `Repositories:Folder` is where Assembly keeps its own copy of each repository. `Repositories:CheckInterval` is how
 often it looks at a pull request and how long it leaves checks to start, and is a minute when left out.
+`Repositories:CheckPatience` is how long checks may take before Assembly asks you to look, and is an hour when left
+out.

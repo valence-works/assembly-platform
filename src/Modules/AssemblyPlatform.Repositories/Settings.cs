@@ -12,6 +12,10 @@ internal sealed class RepositorySettings
     /// <summary>How often to look whether a result can be merged or was merged, and how long to leave
     /// checks to start before merging.</summary>
     public TimeSpan CheckInterval { get; init; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>How long after its last change a pull request may wait for its checks before the founder is
+    /// asked to look.</summary>
+    public TimeSpan CheckPatience { get; init; } = TimeSpan.FromHours(1);
 }
 
 /// <summary>The "GitHub" section of the configuration.</summary>

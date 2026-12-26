@@ -22,6 +22,7 @@ internal static class ProjectEndpoints
             .WithTags("Organizations");
         projects.MapGet("", ListAsync).WithName("listProjects");
         projects.MapPut("{id:guid}", AddAsync).WithName("addProject");
+        projects.MapPut("{id:guid}/details", ChangeAsync).WithName("changeProject");
     }
 
     private static async Task<Ok<List<ProjectResponse>>> ListAsync(
@@ -42,12 +43,10 @@ internal static class ProjectEndpoints
         CancellationToken cancellationToken)
     {
         var name = request.Name.Trim();
-        if (!TextColumn.Accepts(name, Project.MaximumNameLength))
+        var errors = Validate(name);
+        if (errors.Count > 0)
         {
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
-            {
-                ["name"] = [$"Enter a project name of 1 to {Project.MaximumNameLength} characters."],
-            });
+            return TypedResults.ValidationProblem(errors);
         }
 
         if (!await organizations.HasTeamAsync(address.OrganizationId, request.TeamId, cancellationToken))
@@ -72,4 +71,36 @@ internal static class ProjectEndpoints
             ? TypedResults.Ok(new ProjectResponse(stored.Id, stored.Name, stored.TeamId))
             : TypedResults.Conflict();
     }
+
+    /// <summary>
+    /// Another team may take over a project. Agents of the earlier team can no longer act on its outcomes, so
+    /// a task they still have fails until it goes to somebody else, as the rule for stuck agents says.
+    /// </summary>
+    private static async Task<Results<NoContent, NotFound, ValidationProblem>> ChangeAsync(
+        [AsParameters] MemberAddress address,
+        AddProjectRequest request,
+        [FromServices] OrganizationsDbContext database,
+        CancellationToken cancellationToken)
+    {
+        var name = request.Name.Trim();
+        var errors = Validate(name);
+        if (errors.Count > 0)
+        {
+            return TypedResults.ValidationProblem(errors);
+        }
+
+        var changed = await database.Projects
+            .Where(project => project.Id == address.Id && project.OrganizationId == address.OrganizationId)
+            .Where(_ => database.Teams.Any(
+                team => team.Id == request.TeamId && team.OrganizationId == address.OrganizationId))
+            .ExecuteUpdateAsync(
+                project => project.SetProperty(p => p.Name, name).SetProperty(p => p.TeamId, request.TeamId),
+                cancellationToken);
+        return changed == 1 ? TypedResults.NoContent() : TypedResults.NotFound();
+    }
+
+    private static Dictionary<string, string[]> Validate(string name) =>
+        TextColumn.Accepts(name, Project.MaximumNameLength)
+            ? []
+            : new() { ["name"] = [$"Enter a project name of 1 to {Project.MaximumNameLength} characters."] };
 }

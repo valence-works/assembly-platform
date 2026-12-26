@@ -7,6 +7,6 @@ internal sealed class Project
 
     public required Guid Id { get; init; }
     public required Guid OrganizationId { get; init; }
-    public required Guid TeamId { get; init; }
-    public required string Name { get; init; }
+    public required Guid TeamId { get; set; }
+    public required string Name { get; set; }
 }

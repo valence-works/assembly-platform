@@ -74,6 +74,15 @@ internal sealed class FakeGitHub(string folder) : IAsyncDisposable
         pull.IsMerged = true;
     }
 
+    /// <summary>Renames the repository of a pull request, and returns its new address.</summary>
+    public string Rename(FakePullRequest pull)
+    {
+        var name = $"{pull.Repository}-renamed";
+        Directory.Move(PathOf(pull), Path.Combine(folder, name));
+        pull.Repository = name;
+        return $"https://github.com/harbor/{name}";
+    }
+
     /// <summary>Does what somebody does who pushes to the branch.</summary>
     public async Task AddCommitAsync(FakePullRequest pull)
     {
@@ -116,7 +125,7 @@ internal sealed class FakeGitHub(string folder) : IAsyncDisposable
         FakePullRequest pull;
         lock (gate)
         {
-            pull = new(name, pullRequests.Count + 1, request.Title, request.Head) { MergeableState = NewState };
+            pull = new(name, pullRequests.Count(pull => pull.Repository == name) + 1, request.Title, request.Head) { MergeableState = NewState };
             pullRequests.Add(pull);
         }
 
@@ -170,7 +179,7 @@ internal sealed class FakeGitHub(string folder) : IAsyncDisposable
 
 internal sealed class FakePullRequest(string repository, int number, string title, string branch)
 {
-    public string Repository => repository;
+    public string Repository { get; set; } = repository;
     public int Number => number;
     public string Title => title;
     public string Branch => branch;

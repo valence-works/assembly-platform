@@ -1,30 +1,12 @@
 using AssemblyPlatform.Data;
 using AssemblyPlatform.Organizations.Contracts;
-using AssemblyPlatform.Work.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.EntityFrameworkCore;
 
 namespace AssemblyPlatform.Work;
-
-internal sealed record OutcomeResponse(
-    Guid Id,
-    Guid ProjectId,
-    string Statement,
-    OutcomeState State,
-    int PlanNumber,
-    string? ResultCommit,
-    Guid? RepositoryId,
-    Wait? Wait,
-    Obstacle? Obstacle,
-    Delivery? Delivery,
-    decimal PlanningCap,
-    decimal PlanningSpent,
-    decimal Spent,
-    DateTimeOffset StatedAt);
 
 internal sealed record StateOutcomeRequest(Guid ProjectId, string Statement);
 
@@ -39,27 +21,9 @@ internal static class OutcomeEndpoints
 
     private static async Task<Ok<List<OutcomeResponse>>> ListAsync(
         Guid organizationId,
-        [FromServices] WorkDbContext database,
+        [FromServices] OutcomeOverview overview,
         CancellationToken cancellationToken) =>
-        TypedResults.Ok(await database.Outcomes
-            .Where(outcome => outcome.OrganizationId == organizationId)
-            .OrderByDescending(outcome => outcome.StatedAt)
-            .Select(outcome => new OutcomeResponse(
-                outcome.Id,
-                outcome.ProjectId,
-                outcome.Statement,
-                outcome.State,
-                outcome.PlanNumber,
-                outcome.ResultCommit,
-                outcome.RepositoryId,
-                outcome.Wait,
-                outcome.Obstacle,
-                outcome.Delivery,
-                outcome.PlanningCap,
-                database.Sessions.Where(s => s.OutcomeId == outcome.Id && s.TaskId == null).Sum(s => s.Spent),
-                database.Sessions.Where(s => s.OutcomeId == outcome.Id).Sum(s => s.Spent),
-                outcome.StatedAt))
-            .ToListAsync(cancellationToken));
+        TypedResults.Ok(await overview.ListAsync(organizationId, cancellationToken));
 
     /// <summary>The caller picks the id, so sending the same request twice states one outcome.</summary>
     private static async Task<Results<Accepted, NotFound, ValidationProblem, Conflict>> StateAsync(

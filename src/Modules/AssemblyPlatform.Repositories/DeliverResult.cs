@@ -38,7 +38,7 @@ internal sealed class DeliverResult(
         }
         catch (RepositoryException exception)
         {
-            delivery = known with { Problem = exception.Message };
+            delivery = known with { Problem = exception.Message, MayPass = exception.MayPass };
         }
 
         if (delivery != known)
@@ -61,17 +61,18 @@ internal sealed class DeliverResult(
             throw new RepositoryException("Assembly has no access to GitHub yet. Set GitHub:Token in its configuration.");
         }
 
+        known = ForgetElsewhere(known, name);
         if (result.Goal == DeliveryGoal.Withdraw)
         {
             return isOnGitHub
                 ? await WithdrawAsync(name!, known, cancellationToken)
-                : known with { State = DeliveryState.Withdrawn, Problem = null };
+                : known with { State = DeliveryState.Withdrawn, Problem = null, MayPass = false };
         }
 
         var isNew = known.Commit != result.Commit;
         if ((isNew || !isOnGitHub) && await sourceCode.IsMergedAsync(repository, result.Commit, cancellationToken))
         {
-            return known with { Commit = result.Commit, State = DeliveryState.Merged, Problem = null };
+            return known with { Commit = result.Commit, State = DeliveryState.Merged, Problem = null, MayPass = false };
         }
 
         if (isNew)
@@ -83,7 +84,20 @@ internal sealed class DeliverResult(
         // Without GitHub there is nothing Assembly could merge with, so the founder does it.
         return isOnGitHub
             ? await FollowPullRequestAsync(name!, result, known, cancellationToken)
-            : known with { State = DeliveryState.Open, Problem = null };
+            : known with { State = DeliveryState.Open, Problem = null, MayPass = false };
+    }
+
+    /// <summary>
+    /// The founder can change the address of a repository. A number then belongs to somebody else's pull request, so
+    /// the result is pushed again and its pull request is looked up by its branch. After a mere rename that finds
+    /// the same one.
+    /// </summary>
+    /// <param name="known">How far the result is.</param>
+    /// <param name="gitHubRepository">Where it belongs now, or null when that is not on GitHub.</param>
+    private static Delivery ForgetElsewhere(Delivery known, GitHubRepository? gitHubRepository)
+    {
+        var isHere = known.PullRequestUrl is { } url && gitHubRepository?.HasPullRequest(url) == true;
+        return isHere ? known : known with { Commit = null, PullRequestNumber = null, PullRequestUrl = null };
     }
 
     /// <summary>Also finds a pull request whose number got lost because Assembly stopped just after opening it.</summary>
@@ -97,7 +111,7 @@ internal sealed class DeliverResult(
             : await gitHub.FindOpenAsync(repository, known.Branch, cancellationToken);
         if (pullRequest?.Merged == true)
         {
-            return known with { State = DeliveryState.Merged, Problem = null };
+            return known with { State = DeliveryState.Merged, Problem = null, MayPass = false };
         }
 
         if (pullRequest?.State == "open")
@@ -105,7 +119,7 @@ internal sealed class DeliverResult(
             await gitHub.CloseAsync(repository, pullRequest.Number, cancellationToken);
         }
 
-        return known with { State = DeliveryState.Withdrawn, Problem = null };
+        return known with { State = DeliveryState.Withdrawn, Problem = null, MayPass = false };
     }
 
     private async Task<Delivery> FollowPullRequestAsync(
@@ -122,23 +136,23 @@ internal sealed class DeliverResult(
         var pullRequest = await gitHub.GetAsync(repository, number, cancellationToken);
         if (pullRequest.Merged == true)
         {
-            return known with { State = DeliveryState.Merged, Problem = null };
+            return known with { State = DeliveryState.Merged, Problem = null, MayPass = false };
         }
 
         if (FindProblem(pullRequest, result) is { } problem)
         {
-            return known with { Problem = problem };
+            return known with { Problem = problem.Text, MayPass = problem.MayPass };
         }
 
         if (result.Goal != DeliveryGoal.Merge
             || !HasSettled(pullRequest)
             || !await IsStillWantedAsync(result, cancellationToken))
         {
-            return known with { Problem = null };
+            return known with { Problem = null, MayPass = false };
         }
 
         await gitHub.MergeAsync(repository, number, result.Commit, cancellationToken);
-        return known with { State = DeliveryState.Merged, Problem = null };
+        return known with { State = DeliveryState.Merged, Problem = null, MayPass = false };
     }
 
     /// <summary>GitHub calls a pull request clean as long as none of its checks has started.</summary>
@@ -169,33 +183,39 @@ internal sealed class DeliverResult(
             PullRequestUrl = pullRequest.HtmlUrl,
             State = DeliveryState.Open,
             Problem = null,
+            MayPass = false,
         };
     }
 
     /// <summary>
     /// Assembly merges only what was reviewed and what GitHub calls clean, which means that every check passed.
     /// </summary>
-    private static string? FindProblem(PullRequest pullRequest, ReviewedResult result)
+    private Problem? FindProblem(PullRequest pullRequest, ReviewedResult result)
     {
         if (pullRequest.State != "open")
         {
-            return "The pull request was closed on GitHub without merging it. Reopen it there to go on.";
+            return new("The pull request was closed on GitHub without merging it. Reopen it there to go on.");
         }
 
         if (pullRequest.Head.Sha != result.Commit)
         {
-            return "Somebody changed the branch on GitHub after the review. Take that change out, or merge it yourself.";
+            return new(
+                "Somebody changed the branch on GitHub after the review. Take that change out, or merge it yourself.");
         }
 
         return pullRequest.MergeableState switch
         {
-            "dirty" => "The result conflicts with newer code in the repository.",
+            "dirty" => new("The result conflicts with newer code in the repository."),
             _ when result.Goal != DeliveryGoal.Merge => null,
             "clean" or "has_hooks" => null,
-            "draft" => "Somebody made the pull request a draft on GitHub.",
-            "behind" => "The branch has to be brought up to date with the repository before it can be merged.",
-            "unstable" or "blocked" => "GitHub does not allow merging yet, or a check has not passed.",
-            _ => "GitHub is still finding out whether this can be merged.",
+            "draft" => new("Somebody made the pull request a draft on GitHub."),
+            "behind" => new("The branch has to be brought up to date with the repository before it can be merged."),
+
+            // GitHub does not tell a check that failed from one that still runs.
+            "unstable" or "blocked" => new(
+                "GitHub does not allow merging yet, or a check has not passed.",
+                DateTimeOffset.UtcNow - pullRequest.UpdatedAt < settings.Value.CheckPatience),
+            _ => new("GitHub is still finding out whether this can be merged.", MayPass: true),
         };
     }
 
@@ -212,4 +232,6 @@ internal sealed class DeliverResult(
         ---
         Built and reviewed by agents in Assembly. The version that passed its review is {result.Commit}.
         """;
+
+    private sealed record Problem(string Text, bool MayPass = false);
 }
