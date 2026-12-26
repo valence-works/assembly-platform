@@ -4,7 +4,7 @@ import { useRequest } from "../api/useRequest";
 import { goTo } from "../route";
 import { formatList } from "../ui/format";
 import { Mark } from "../ui/Mark";
-import { NameSetting, onSubmit, SaveRow, Setting } from "../ui/forms";
+import { EditForm, NameSetting, Setting } from "../ui/forms";
 import { BackLink, Tabs } from "../ui/parts";
 import { listMembers, useWorkspace } from "../workspace";
 import { NameForm } from "./NameForm";
@@ -25,7 +25,7 @@ export function NewTeamPage({ root }: { root: string }) {
         label="Name"
         button="Add this team"
         request={add}
-        onSend={(name) => add.mutate(name, { onSuccess: (id) => goTo(`${root}/teams/${id}`) })}
+        onDone={(id) => goTo(`${root}/teams/${id}`)}
       />
     </main>
   );
@@ -97,7 +97,11 @@ function TeamSettings({ team }: { team: Team }) {
   });
 
   return (
-    <form onSubmit={onSubmit(() => save.mutate({ name: name.trim(), leadId }))}>
+    <EditForm
+      request={save}
+      isReady={name.trim() !== ""}
+      onSave={() => save.mutate({ name: name.trim(), leadId })}
+    >
       <NameSetting value={name} onChange={setName} />
       <Setting
         title="Coordinator"
@@ -116,7 +120,6 @@ function TeamSettings({ team }: { team: Team }) {
           ))}
         </select>
       </Setting>
-      <SaveRow isReady={name.trim() !== ""} request={save} />
-    </form>
+    </EditForm>
   );
 }

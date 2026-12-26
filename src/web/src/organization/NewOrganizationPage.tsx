@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
-import { addRepository, createOrganization } from "../api/organization";
+import { addRepository, createOrganization, moveRepository } from "../api/organization";
 import { useRequest } from "../api/useRequest";
 import { goTo, linkTo } from "../route";
-import { onSubmit, SaveRow } from "../ui/forms";
+import { EditForm } from "../ui/forms";
 import { addStarterTeam, makeStarterIds } from "./starterTeam";
 
 interface Input {
@@ -17,24 +17,30 @@ export function NewOrganizationPage() {
   const [hasStarterTeam, setHasStarterTeam] = useState(true);
   const create = useCreateOrganization();
   const input = { name: name.trim(), url: url.trim(), hasStarterTeam };
-  const submit = onSubmit(() => create.mutate(input, { onSuccess: (id) => goTo(linkTo(id)) }));
 
   return (
-    <main className="page alone">
-      <form className="stack loose" onSubmit={submit}>
-        <h1 className="huge">Set up your organization</h1>
-        <label className="stack">
-          <h2>Name</h2>
-          <input className="field" value={name} onChange={(event) => setName(event.target.value)} />
-        </label>
-        <RepositoryField url={url} onChange={setUrl} />
-        <TeamChoice hasStarterTeam={hasStarterTeam} onPick={setHasStarterTeam} />
-        <SaveRow
-          button="Create this organization"
-          isReady={input.name !== "" && input.url !== ""}
-          request={create}
-        />
-      </form>
+    <main className="page alone stack loose">
+      <h1 className="huge">Set up your organization</h1>
+      <EditForm
+        button="Create this organization"
+        isReady={input.name !== "" && input.url !== ""}
+        request={create}
+        onSave={() => create.mutate(input, { onSuccess: (id) => goTo(linkTo(id)) })}
+      >
+        <div className="stack loose">
+          <label className="stack">
+            <span className="heading">Name</span>
+            <input
+              className="field"
+              value={name}
+              readOnly={create.hasName}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </label>
+          <RepositoryField url={url} onChange={setUrl} />
+          <TeamChoice hasStarterTeam={hasStarterTeam} onPick={setHasStarterTeam} />
+        </div>
+      </EditForm>
     </main>
   );
 }
@@ -42,7 +48,7 @@ export function NewOrganizationPage() {
 function RepositoryField({ url, onChange }: { url: string; onChange: (url: string) => void }) {
   return (
     <label className="stack">
-      <h2>Repository</h2>
+      <span className="heading">Repository</span>
       <span className="soft">
         Where the first project works. Agents only read it, and Assembly opens the pull requests.
         Whoever runs your agents gets to see the code.
@@ -64,25 +70,32 @@ const makeIds = () => ({
   starter: makeStarterIds(),
 });
 
-/** Goes on where a failed attempt stopped, such as one with a wrong address for the repository. */
+/**
+ * Goes on where a failed attempt stopped, such as one with a wrong address for the repository. The organization keeps
+ * the name that it got in the first attempt.
+ */
 function useCreateOrganization() {
-  const attempt = useRef<{ name: string; ids: ReturnType<typeof makeIds> }>(undefined);
+  const [ids] = useState(makeIds);
+  const [hasName, setHasName] = useState(false);
+  const hasRepository = useRef(false);
 
-  return useRequest(async (_, { name, url, hasStarterTeam }: Input) => {
-    if (attempt.current?.name !== name) {
-      attempt.current = { name, ids: makeIds() };
-    }
-
-    const { organization: id, repository, starter } = attempt.current.ids;
+  const request = useRequest(async (_, { name, url, hasStarterTeam }: Input) => {
+    const { organization: id, repository, starter } = ids;
+    const path = { organizationId: id, id: repository };
     await createOrganization(id, name);
+    setHasName(true);
     // The first project and the first team of an organization have its id.
-    await addRepository({ organizationId: id, id: repository }, { projectId: id, url });
+    await (hasRepository.current
+      ? moveRepository(path, url)
+      : addRepository(path, { projectId: id, url }));
+    hasRepository.current = true;
     if (hasStarterTeam) {
       await addStarterTeam(id, id, starter);
     }
 
     return id;
   });
+  return { ...request, hasName };
 }
 
 function TeamChoice(props: { hasStarterTeam: boolean; onPick: (hasStarterTeam: boolean) => void }) {

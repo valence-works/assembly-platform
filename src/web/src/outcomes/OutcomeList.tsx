@@ -2,7 +2,7 @@ import type { Outcome } from "../api/work";
 import { linkTo } from "../route";
 import { Status } from "../ui/parts";
 import { useWorkspace } from "../workspace";
-import type { Stage } from "./describeOutcome";
+import { hasCurrentResult, type Stage } from "./describeOutcome";
 import { Place, Progress, Team } from "./glance";
 import { useDescribe, useOutcomeLink } from "./useDescribe";
 
@@ -66,7 +66,7 @@ function WaitingOutcome({ outcome }: { outcome: Outcome }) {
   const { describe } = useDescribe();
   const link = useOutcomeLink();
   const isInChat = outcome.needsYou === "AnswerQuestion" || outcome.needsYou === "JudgePlan";
-  const page = outcome.resultCommit ? "See the result" : "Decide";
+  const page = hasCurrentResult(outcome) ? "See the result" : "Decide";
 
   return (
     <div className="row apart wrap">

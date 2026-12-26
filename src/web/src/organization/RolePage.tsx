@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   addRole,
   changeRole,
@@ -11,7 +11,7 @@ import {
 } from "../api/organization";
 import { useRequest } from "../api/useRequest";
 import { goTo } from "../route";
-import { NameSetting, onSubmit, SaveRow, Setting } from "../ui/forms";
+import { EditForm, NameSetting, type SaveRequest, Setting } from "../ui/forms";
 import { BackLink, ErrorNote } from "../ui/parts";
 import { useWorkspace } from "../workspace";
 import { allPermissions, permissionLabels } from "./permissions";
@@ -65,23 +65,29 @@ export function RolePage({ root, team, role }: Props) {
   );
 }
 
+/** Goes on where a failed attempt stopped, so that a new role is added once. */
 function useSaveRole({ id: teamId }: Team, role: Role | undefined) {
   const { organization } = useWorkspace();
-  const organizationId = organization.id;
+  const [id] = useState(() => role?.id ?? crypto.randomUUID());
+  const isThere = useRef(role !== undefined);
 
-  return useRequest(async (newId, { name, instructions, permissions }: RoleDetails) => {
-    const id = role?.id ?? newId;
-    await (role
-      ? changeRole({ organizationId, id }, { name, instructions })
-      : addRole({ organizationId, id }, { name, instructions, teamId }));
-    await setPermissions(organizationId, id, permissions);
+  return useRequest(async (_, { name, instructions, permissions }: RoleDetails) => {
+    const path = { organizationId: organization.id, id };
+    if (isThere.current) {
+      await changeRole(path, { name, instructions });
+    } else {
+      await addRole(path, { name, instructions, teamId });
+      isThere.current = true;
+    }
+
+    await setPermissions(organization.id, id, permissions);
     return id;
   });
 }
 
 interface FormProps {
   details: RoleDetails;
-  request: { isPending: boolean; isSuccess: boolean; error: Error | null };
+  request: SaveRequest;
   onSend: (details: RoleDetails) => void;
 }
 
@@ -89,12 +95,11 @@ function RoleForm({ details, request, onSend }: FormProps) {
   const [name, setName] = useState(details.name);
   const [instructions, setInstructions] = useState(details.instructions);
   const [permissions, setChecked] = useState(details.permissions);
-  const submit = onSubmit(() =>
-    onSend({ name: name.trim(), instructions: instructions.trim(), permissions }),
-  );
+  const isReady = name.trim() !== "" && instructions.trim() !== "";
+  const send = () => onSend({ name: name.trim(), instructions: instructions.trim(), permissions });
 
   return (
-    <form onSubmit={submit}>
+    <EditForm request={request} isReady={isReady} onSave={send}>
       <NameSetting value={name} onChange={setName} />
       <Setting title="Instructions" help="What an agent with this role reads before it starts.">
         <textarea
@@ -105,8 +110,7 @@ function RoleForm({ details, request, onSend }: FormProps) {
         />
       </Setting>
       <PermissionField checked={permissions} onChange={setChecked} />
-      <SaveRow isReady={name.trim() !== "" && instructions.trim() !== ""} request={request} />
-    </form>
+    </EditForm>
   );
 }
 

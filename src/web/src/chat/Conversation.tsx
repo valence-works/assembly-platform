@@ -1,6 +1,7 @@
 import type { Project } from "../api/organization";
 import type { HistoryEntry, Outcome } from "../api/work";
 import { describeEvent } from "../outcomes/describeEvent";
+import { hasCurrentResult } from "../outcomes/describeOutcome";
 import { useDescribe, useOutcomeLink } from "../outcomes/useDescribe";
 import { Status } from "../ui/parts";
 import { keepAtEnd } from "./keepAtEnd";
@@ -105,8 +106,8 @@ function Theirs({ entry, hasCard }: { entry: HistoryEntry; hasCard: boolean }) {
       </p>
       {kind === "PlanProposed" && !hasCard && (
         <ol className="plan soft">
-          {text?.split("\n").map((title) => (
-            <li key={title}>{title}</li>
+          {text?.split("\n").map((title, index) => (
+            <li key={index}>{title}</li>
           ))}
         </ol>
       )}
@@ -132,7 +133,7 @@ function Standing({ outcome }: { outcome: Outcome }) {
       <div className="row wrap">
         <Status tone={tone}>{label}</Status>
         <span className="soft">{now}</span>
-        <a href={link(outcome)}>{outcome.resultCommit ? "See the result" : "See the work"}</a>
+        <a href={link(outcome)}>{hasCurrentResult(outcome) ? "See the result" : "See the work"}</a>
       </div>
     </div>
   );

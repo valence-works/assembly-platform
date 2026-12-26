@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useRequest } from "../api/useRequest";
 import { type Rules, setRules } from "../api/work";
-import { onSubmit, SaveRow, Setting } from "../ui/forms";
+import { EditForm, Setting } from "../ui/forms";
 import { useWorkspace } from "../workspace";
 import { type Choice, choices } from "./choices";
 
@@ -12,7 +12,12 @@ export function RulesTab() {
   const change = (part: Partial<Rules>) => setChanged({ ...rules, ...part });
 
   return (
-    <form onSubmit={onSubmit(() => save.mutate(rules))}>
+    <EditForm
+      request={save}
+      isReady
+      onSave={() => save.mutate(rules)}
+      note="For every project. Outcomes that already run keep the rules they started with."
+    >
       <Setting
         title="Cap per task"
         help="In dollars, for everybody who works on the task together. Planning has the same cap."
@@ -27,12 +32,7 @@ export function RulesTab() {
         <ChoiceField key={choice.name} choice={choice} rules={rules} onChange={change} />
       ))}
       <AlwaysTrue />
-      <SaveRow
-        isReady
-        request={save}
-        note="For every project. Outcomes that already run keep the rules they started with."
-      />
-    </form>
+    </EditForm>
   );
 }
 

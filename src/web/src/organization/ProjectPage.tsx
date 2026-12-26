@@ -10,7 +10,7 @@ import {
 import { useRequest } from "../api/useRequest";
 import { goTo, linkTo } from "../route";
 import { formatList } from "../ui/format";
-import { NameSetting, onSubmit, SaveRow, Setting } from "../ui/forms";
+import { EditForm, NameSetting, type SaveRequest, Setting } from "../ui/forms";
 import { BackLink } from "../ui/parts";
 import { listRepositoriesOf, useWorkspace } from "../workspace";
 import { NameForm } from "./NameForm";
@@ -73,7 +73,7 @@ interface FormProps {
   /** The other projects, which may share the team. */
   others: Project[];
   button: string;
-  request: { isPending: boolean; isSuccess: boolean; error: Error | null };
+  request: SaveRequest;
   onSend: (details: Details) => void;
 }
 
@@ -85,7 +85,12 @@ function DetailsForm({ details, others, button, request, onSend }: FormProps) {
   const isChanged = name.trim() !== details.name || teamId !== details.teamId;
 
   return (
-    <form onSubmit={onSubmit(() => onSend({ name: name.trim(), teamId }))}>
+    <EditForm
+      button={button}
+      request={request}
+      isReady={name.trim() !== "" && isChanged}
+      onSave={() => onSend({ name: name.trim(), teamId })}
+    >
       <NameSetting value={name} onChange={setName} />
       <Setting
         title="Team"
@@ -107,8 +112,7 @@ function DetailsForm({ details, others, button, request, onSend }: FormProps) {
           ))}
         </select>
       </Setting>
-      <SaveRow button={button} isReady={name.trim() !== "" && isChanged} request={request} />
-    </form>
+    </EditForm>
   );
 }
 
@@ -127,15 +131,9 @@ function Repositories({ project }: { project: Project }) {
         requests. Whoever runs your agents gets to see the code.
       </p>
       {listRepositoriesOf(workspace, project.id).map((repository) => (
-        <RepositoryAddress key={repository.url} repository={repository} />
+        <RepositoryAddress key={repository.id + repository.url} repository={repository} />
       ))}
-      <NameForm
-        label="https://github.com/…"
-        type="url"
-        button="Add a repository"
-        request={add}
-        onSend={(url) => add.mutate(url)}
-      />
+      <NameForm label="https://github.com/…" type="url" button="Add a repository" request={add} />
     </section>
   );
 }
@@ -154,7 +152,6 @@ function RepositoryAddress({ repository }: { repository: Repository }) {
       button="Change address"
       value={repository.url}
       request={move}
-      onSend={(url) => move.mutate(url)}
     />
   );
 }

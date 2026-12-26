@@ -4,6 +4,7 @@ import { linkTo } from "../route";
 import { onSubmit } from "../ui/forms";
 import { ErrorNote } from "../ui/parts";
 import { useWorkspace } from "../workspace";
+import { StopOutcome } from "./StopOutcome";
 import { useDecide } from "./useDecide";
 import { useTasks } from "./useTasks";
 
@@ -27,15 +28,9 @@ export function ObstacleCall({ outcome }: { outcome: Outcome }) {
         <h3>{obstacle.text}</h3>
         <div className="row wrap">
           <Answers outcome={outcome} obstacle={obstacle} decide={decide} />
-          <button
-            className="button"
-            disabled={decide.isPending}
-            onClick={() => decide.mutate({ kind: "Reject" })}
-          >
-            Stop this outcome
-          </button>
         </div>
         <ErrorNote error={decide.error} />
+        <StopOutcome outcome={outcome} />
       </section>
     )
   );
@@ -73,7 +68,7 @@ function Answers(props: Props) {
         </Answer>
       );
     case "NoRepository":
-      return <SetupLink page={["projects", outcome.projectId]}>Add a repository</SetupLink>;
+      return <RepositoryLink outcome={outcome} />;
     case "NoLead":
     case "NoReviewer":
       return <TeamLink outcome={outcome} />;
@@ -124,28 +119,35 @@ function RaiseCap({ outcome, obstacle: { taskId }, decide }: Props) {
   );
 }
 
+function RepositoryLink({ outcome }: { outcome: Outcome }) {
+  return (
+    <SetupLink outcome={outcome} page={["projects", outcome.projectId]}>
+      Add a repository
+    </SetupLink>
+  );
+}
+
 function TeamLink({ outcome }: { outcome: Outcome }) {
   const { projects } = useWorkspace();
   const teamId = projects.find(({ id }) => id === outcome.projectId)?.teamId ?? "";
   const isLead = outcome.obstacle?.kind === "NoLead";
 
   return (
-    <SetupLink page={["teams", teamId, isLead ? "settings" : "roles"]}>
+    <SetupLink outcome={outcome} page={["teams", teamId, isLead ? "settings" : "roles"]}>
       {isLead ? "Pick a coordinator" : "Look at the team"}
     </SetupLink>
   );
 }
 
-function SetupLink({ page, children }: { page: string[]; children: string }) {
-  const { organization, projects } = useWorkspace();
-  const projectId = projects[0]?.id ?? "";
+function SetupLink(props: { outcome: Outcome; page: string[]; children: string }) {
+  const { organization } = useWorkspace();
 
   return (
     <a
       className="button primary"
-      href={linkTo(organization.id, projectId, "organization", ...page)}
+      href={linkTo(organization.id, props.outcome.projectId, "organization", ...props.page)}
     >
-      {children}
+      {props.children}
     </a>
   );
 }

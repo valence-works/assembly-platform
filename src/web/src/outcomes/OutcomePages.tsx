@@ -1,6 +1,6 @@
 import type { Project } from "../api/organization";
 import { linkTo, useRoute } from "../route";
-import { BackLink } from "../ui/parts";
+import { BackLink, ErrorNote } from "../ui/parts";
 import { useOutcomes, useWorkspace } from "../workspace";
 import { OutcomePage } from "./OutcomePage";
 import { OutcomesPage } from "./OutcomesPage";
@@ -21,6 +21,7 @@ export function OutcomePages({ project }: { project: Project }) {
     return (
       <main className="page">
         <BackLink to={linkTo(organization.id, project.id, "outcomes")}>Outcomes</BackLink>
+        <ErrorNote error={error} />
         {outcomes && <h1>There is no such outcome</h1>}
       </main>
     );

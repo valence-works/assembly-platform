@@ -30,6 +30,7 @@ export function Composer({ project, name }: { project: Project; name: string }) 
         <textarea
           rows={2}
           value={message.text}
+          readOnly={send.isPending}
           onChange={(event) => setMessage({ ...message, text: event.target.value })}
           placeholder="Describe the outcome, not the steps"
         />

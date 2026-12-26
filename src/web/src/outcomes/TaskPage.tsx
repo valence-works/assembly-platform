@@ -12,7 +12,7 @@ import { useTasks } from "./useTasks";
 export function TaskPage({ outcome, taskId }: { outcome: Outcome; taskId: string }) {
   const link = useOutcomeLink();
   const { data: tasks = [], error } = useTasks(outcome.id);
-  const { history, sessions } = useHappened(outcome);
+  const { history, sessions, error: historyError } = useHappened(outcome);
   const task = tasks.find(({ id }) => id === taskId);
   const summary = outcome.tasks.find(({ id }) => id === taskId);
   const isHeldUp = outcome.obstacle?.taskId === taskId;
@@ -20,7 +20,7 @@ export function TaskPage({ outcome, taskId }: { outcome: Outcome; taskId: string
   return (
     <main className="page narrow">
       <BackLink to={link(outcome, "tasks")}>All tasks</BackLink>
-      <ErrorNote error={error} />
+      <ErrorNote error={error ?? historyError} />
       {task && summary && <Heading outcome={outcome} task={task} summary={summary} />}
       {isHeldUp && <ObstacleCall outcome={outcome} />}
       <Events
@@ -47,7 +47,9 @@ function Heading(props: { outcome: Outcome; task: Task; summary: Summary }) {
             Done means: {task.check}
           </p>
         </div>
-        {outcome.obstacle?.taskId !== task.id && <ReplaceButton outcome={outcome} task={summary} />}
+        {outcome.obstacle?.taskId !== task.id && (
+          <ReplaceButton key={summary.agentId} outcome={outcome} task={summary} />
+        )}
       </div>
       <div className="row wrap soft" style={{ marginTop: 22, gap: "8px 26px" }}>
         <Status tone={tone}>{label}</Status>

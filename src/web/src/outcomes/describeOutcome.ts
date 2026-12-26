@@ -18,6 +18,10 @@ export interface Context {
   isPaused: boolean;
 }
 
+/** Whether there is a result to look at. Once changes are asked, the last one no longer counts. */
+export const hasCurrentResult = ({ resultCommit, state }: Outcome) =>
+  resultCommit !== null && (state === "Ready" || state === "Accepted" || state === "Rejected");
+
 /** Puts into words what Assembly says about an outcome. */
 export function describeOutcome(outcome: Outcome, context: Context): Description {
   if (outcome.needsYou) {
@@ -70,7 +74,8 @@ function describeWork(outcome: Outcome, context: Context): Description {
     return { stage: "running", tone: "idle", label: "Paused", now: "Paused by you." };
   }
 
-  if (outcome.wait) {
+  // An outcome can only wait once its plan says for what, and a new plan may say something else.
+  if (outcome.wait && outcome.state === "InProgress") {
     return { stage: "next", tone: "idle", label: "Waiting", now: outcome.wait.reason };
   }
 

@@ -12,7 +12,7 @@ export function ChatPage({ project }: { project: Project }) {
   const workspace = useWorkspace();
   const organizationId = workspace.organization.id;
   const lead = findLead(workspace, project);
-  const { data: outcomes = [] } = useOutcomes(organizationId);
+  const { data: outcomes = [], error: outcomesError } = useOutcomes(organizationId);
   const { data: entries, error } = useQuery({
     queryKey: ["conversation", project.id],
     queryFn: () => listConversation(organizationId, project.id),
@@ -43,7 +43,7 @@ export function ChatPage({ project }: { project: Project }) {
           <Conversation project={project} entries={entries ?? []} outcomes={outcomes} />
         </>
       )}
-      <ErrorNote error={error} />
+      <ErrorNote error={error ?? outcomesError} />
       <Composer project={project} name={name} />
     </main>
   );

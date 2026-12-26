@@ -6,7 +6,7 @@ export function Setting(props: { title: string; help?: string; children: ReactNo
   return (
     <label className="setting">
       <span>
-        <h2>{props.title}</h2>
+        <span className="heading">{props.title}</span>
         {props.help && <span className="soft">{props.help}</span>}
       </span>
       {props.children}
@@ -26,24 +26,39 @@ export function NameSetting(props: { value: string; onChange: (name: string) => 
   );
 }
 
-interface SaveRowProps {
-  button?: string;
-  isReady: boolean;
-  request: { isPending: boolean; isSuccess: boolean; error: Error | null };
-  /** What the founder should know before saving. */
-  note?: string;
+export interface SaveRequest {
+  isPending: boolean;
+  isSuccess: boolean;
+  error: Error | null;
+  reset: () => void;
 }
 
-/** The end of a form, which also tells how saving went. */
-export function SaveRow({ button = "Save", isReady, request, note }: SaveRowProps) {
+interface EditFormProps {
+  request: SaveRequest;
+  onSave: () => void;
+  button?: string;
+  isReady: boolean;
+  /** What the founder should know before saving. */
+  note?: string;
+  children: ReactNode;
+}
+
+/** Fields with a button that saves them, which also tells how that went. */
+export function EditForm({ request, button = "Save", ...props }: EditFormProps) {
+  // "Saved" is only true until the next change, and nothing may change while it is being saved.
   return (
-    <div className="form-end row wrap">
-      <button className="button primary" disabled={!isReady || request.isPending}>
-        {button}
-      </button>
-      <span className="soft">{request.isSuccess ? "Saved." : note}</span>
-      <ErrorNote error={request.error} />
-    </div>
+    <form onSubmit={onSubmit(props.onSave)} onChange={request.reset}>
+      <fieldset className="fields" disabled={request.isPending}>
+        {props.children}
+        <div className="form-end row wrap">
+          <button className="button primary" disabled={!props.isReady}>
+            {button}
+          </button>
+          <span className="soft">{request.isSuccess ? "Saved." : props.note}</span>
+          <ErrorNote error={request.error} />
+        </div>
+      </fieldset>
+    </form>
   );
 }
 

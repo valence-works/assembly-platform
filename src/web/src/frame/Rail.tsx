@@ -68,8 +68,9 @@ function RailLink(props: {
 export function WaitingCount({ count }: { count: number }) {
   return (
     count > 0 && (
-      <span className="count" aria-label={`${String(count)} waiting for you`}>
+      <span className="count">
         {count}
+        <span className="hidden"> waiting for you</span>
       </span>
     )
   );

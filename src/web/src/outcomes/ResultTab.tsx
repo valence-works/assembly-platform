@@ -1,6 +1,7 @@
 import { useQueries } from "@tanstack/react-query";
 import { listSubmissions, type Outcome, type Submission } from "../api/work";
 import { formatList } from "../ui/format";
+import { ErrorNote } from "../ui/parts";
 import { refreshInterval, useWorkspace } from "../workspace";
 import { ResultAnswer } from "./ResultAnswer";
 import { useDescribe, useOutcomeLink } from "./useDescribe";
@@ -20,8 +21,8 @@ export function ResultTab({ outcome }: { outcome: Outcome }) {
   );
 }
 
-/** The versions of each task, the first version first. */
-function useSubmissions(outcome: Outcome): Submission[][] {
+/** The versions of each task, the first version first, or undefined while they are not known. */
+function useSubmissions(outcome: Outcome) {
   const { organization } = useWorkspace();
   const queries = useQueries({
     queries: outcome.tasks.map(({ id }) => ({
@@ -31,16 +32,20 @@ function useSubmissions(outcome: Outcome): Submission[][] {
       refetchInterval: refreshInterval,
     })),
   });
-  return queries.map(({ data }) => data ?? []);
+  return {
+    submissions: queries.map(({ data }) => data),
+    error: queries.find(({ error }) => error)?.error ?? null,
+  };
 }
 
 function Checks({ outcome }: { outcome: Outcome }) {
   const { nameOf } = useDescribe();
-  const { data: tasks = [] } = useTasks(outcome.id);
-  const submissions = useSubmissions(outcome);
+  const { data: tasks = [], error: tasksError } = useTasks(outcome.id);
+  const { submissions, error } = useSubmissions(outcome);
 
   return (
     <div className="scroll">
+      <ErrorNote error={error ?? tasksError} />
       <table className="checks">
         <thead>
           <tr>
@@ -50,12 +55,13 @@ function Checks({ outcome }: { outcome: Outcome }) {
           </tr>
         </thead>
         <tbody>
-          {tasks.map(({ id, check }, index) => {
-            const approval = submissions[index]?.at(-1)?.approval;
+          {tasks.map(({ id, check }) => {
+            const versions = submissions[outcome.tasks.findIndex((task) => task.id === id)];
+            const approval = versions?.at(-1)?.approval;
             return (
               <tr key={id}>
                 <th scope="row">{check}</th>
-                <td className="words">{approval?.text ?? "Not reviewed yet"}</td>
+                <td className="words">{approval?.text ?? (versions && "Not reviewed yet")}</td>
                 <td>{approval && nameOf(approval.agentId)}</td>
               </tr>
             );
@@ -73,7 +79,7 @@ function Checks({ outcome }: { outcome: Outcome }) {
 function LookForYourself({ outcome }: { outcome: Outcome }) {
   const link = useOutcomeLink();
   const { nameOf } = useDescribe();
-  const submissions = useSubmissions(outcome);
+  const { submissions } = useSubmissions(outcome);
   const { delivery } = outcome;
 
   return (

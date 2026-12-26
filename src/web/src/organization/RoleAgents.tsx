@@ -22,12 +22,7 @@ export function RoleAgents({ role }: { role: Role }) {
         .map((agent) => (
           <AgentRow key={agent.id} agent={agent} />
         ))}
-      <NameForm
-        label="Name of a new agent"
-        button="Add an agent"
-        request={add}
-        onSend={(name) => add.mutate(name)}
-      />
+      <NameForm label="Name of a new agent" button="Add an agent" request={add} />
     </section>
   );
 }
@@ -54,9 +49,13 @@ function AgentRow({ agent }: { agent: Agent }) {
             onChange={(event) => pick.mutate(event.target.value || null)}
           >
             <option value="">The default, {programs[0]}</option>
-            {programs.map((program) => (
-              <option key={program}>{program}</option>
-            ))}
+            {[...new Set([...programs, ...(agent.program ? [agent.program] : [])])].map(
+              (program) => (
+                <option key={program} value={program}>
+                  {programs.includes(program) ? program : `${program}, which is not set up`}
+                </option>
+              ),
+            )}
           </select>
         </label>
       )}

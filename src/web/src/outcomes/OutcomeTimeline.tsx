@@ -1,7 +1,8 @@
 import { useQueries } from "@tanstack/react-query";
+import { useState } from "react";
 import { listSessions, type Outcome, type Session } from "../api/work";
 import { formatMoment } from "../ui/format";
-import { Status } from "../ui/parts";
+import { ErrorNote, Status } from "../ui/parts";
 import { refreshInterval, useWorkspace } from "../workspace";
 import { useDescribe, useOutcomeLink } from "./useDescribe";
 
@@ -17,41 +18,64 @@ interface Period {
 
 /** What ran, for every outcome that is open or ended less than a day ago. */
 export function OutcomeTimeline({ outcomes }: { outcomes: Outcome[] }) {
-  const { organization } = useWorkspace();
-  const queries = useQueries({
-    queries: outcomes.map(({ id }) => ({
-      queryKey: ["sessions", id],
-      queryFn: () => listSessions({ organizationId: organization.id, outcomeId: id }),
-      refetchInterval: refreshInterval,
-    })),
-  });
+  const [openedAt] = useState(() => Date.now());
+  const recent = outcomes.filter(
+    ({ mergedAt }) => !mergedAt || Date.parse(mergedAt) > openedAt - longestWindow,
+  );
+  const queries = useSessions(recent);
   // The last answer says until when the page knows what ran.
-  const end = Math.max(...queries.map(({ dataUpdatedAt }) => dataUpdatedAt));
-  const rows = outcomes.map((outcome, index) => ({
-    outcome,
-    sessions: (queries[index]?.data ?? []).filter(
-      (session) => endOf(session, end) > end - longestWindow,
-    ),
-  }));
-  const starts = rows.flatMap(({ sessions }) => sessions.map(startOf));
-  const period = { start: Math.max(Math.min(end - hour, ...starts), end - longestWindow), end };
+  const end = Math.max(0, ...queries.map(({ dataUpdatedAt }) => dataUpdatedAt));
+  const error = queries.find((query) => query.error)?.error ?? null;
 
   return (
     <>
       <p className="soft" style={{ marginTop: 12 }}>
         What ran, up to a day back. No end dates, because they would be guesses.
       </p>
-      <div className="scroll">
-        <div className="timeline">
-          <Hours period={period} />
-          {rows
-            .filter(({ sessions, outcome }) => sessions.length > 0 || !isOver(outcome))
-            .map(({ outcome, sessions }) => (
-              <OutcomeRows key={outcome.id} outcome={outcome} sessions={sessions} period={period} />
-            ))}
-        </div>
-      </div>
+      <ErrorNote error={error} />
+      {end > 0 && <Chart outcomes={recent} sessions={queries.map(({ data }) => data)} end={end} />}
     </>
+  );
+}
+
+function useSessions(outcomes: Outcome[]) {
+  const { organization } = useWorkspace();
+  return useQueries({
+    queries: outcomes.map((outcome) => ({
+      // Asked once more when an outcome ends, and then no longer.
+      queryKey: ["sessions", outcome.id, isOver(outcome)],
+      queryFn: () => listSessions({ organizationId: organization.id, outcomeId: outcome.id }),
+      refetchInterval: isOver(outcome) ? (false as const) : refreshInterval,
+    })),
+  });
+}
+
+interface ChartProps {
+  outcomes: Outcome[];
+  /** Those of each outcome, or undefined while they are not known. */
+  sessions: (Session[] | undefined)[];
+  end: number;
+}
+
+function Chart({ outcomes, sessions: known, end }: ChartProps) {
+  const rows = outcomes.map((outcome, index) => ({
+    outcome,
+    sessions: (known[index] ?? []).filter((session) => endOf(session, end) > end - longestWindow),
+  }));
+  const starts = rows.flatMap(({ sessions }) => sessions.map(startOf));
+  const period = { start: Math.max(Math.min(end - hour, ...starts), end - longestWindow), end };
+
+  return (
+    <div className="scroll">
+      <div className="timeline">
+        <Hours period={period} />
+        {rows
+          .filter(({ sessions, outcome }) => sessions.length > 0 || !isOver(outcome))
+          .map(({ outcome, sessions }) => (
+            <OutcomeRows key={outcome.id} outcome={outcome} sessions={sessions} period={period} />
+          ))}
+      </div>
+    </div>
   );
 }
 

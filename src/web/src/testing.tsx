@@ -30,6 +30,16 @@ const defaults: Record<string, unknown> = {
   ],
   "/roles": [{ id: "lead", name: "Lead", instructions: "Plan.", teamId: organizationId }],
   "/agents": [{ id: leadId, name: "Ada", roleId: "lead", program: null }],
+  [`/outcomes/${outcomeId}/tasks`]: [
+    {
+      id: taskId,
+      title: "Send it in parts",
+      check: "It is quick",
+      cap: 5,
+      spent: 0,
+      assignment: null,
+    },
+  ],
   "/settings": {
     isPaused: false,
     rules: {
@@ -95,7 +105,7 @@ export function makeOutcome(changes: Partial<Schemas["OutcomeResponse"]> = {}) {
     repositoryId: "r",
     wait: null,
     obstacle: null,
-    merging: "ByFounder",
+    isMergedByFounder: true,
     delivery: null,
     mergedAt: null,
     planningCap: 5,
