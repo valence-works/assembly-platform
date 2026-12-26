@@ -56,7 +56,7 @@ internal sealed class AgentContainer(string workspace) : IAsyncDisposable
     /// "./" is its workspace. Without the variable, git there only serves the newest commit of a branch.
     /// </summary>
     public static CodeLocation FindCode(string workspace) =>
-        new("./", $"docker exec --interactive --env GIT_PROTOCOL {WriteName(workspace)} git-upload-pack");
+        new("./", $"docker exec --interactive --env GIT_PROTOCOL {WriteName(workspace)} git upload-pack");
 
     public static Uri FindAssembly(Uri url) =>
         url.IsLoopback ? new UriBuilder(url) { Host = ThisMachine }.Uri : url;

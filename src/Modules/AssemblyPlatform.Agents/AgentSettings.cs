@@ -11,8 +11,11 @@ internal sealed class AgentSettings
     /// <summary>Where agents reach Assembly. In a container, this machine gets another name by itself.</summary>
     public Uri AssemblyUrl { get; init; } = new("http://localhost:5080");
 
-    /// <summary>Holds the copies of the source code that agents work in.</summary>
-    public string WorkspaceFolder { get; init; } = Path.Combine(
+    /// <summary>
+    /// Holds the copies of the source code that agents work in. Always the full path, because Docker takes a
+    /// relative one for a name, and the containers of this Assembly are found again by it.
+    /// </summary>
+    public string WorkspaceFolder { get => Path.GetFullPath(field); init; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assembly", "workspaces");
 }
 
