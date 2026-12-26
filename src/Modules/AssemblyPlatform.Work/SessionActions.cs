@@ -70,6 +70,16 @@ internal sealed class SessionActions(
                 team.ApproveReviewAsync(agent, new(session.OutcomeId, taskId, commit), approval, cancellationToken),
             cancellationToken);
 
+    public Task<ActionAnswer> RaiseCapAsync(
+        SessionRequest request,
+        Guid taskId,
+        decimal cap,
+        CancellationToken cancellationToken) =>
+        ActAsync(
+            request,
+            (agent, session) => team.RaiseCapAsync(agent, session.OutcomeId, taskId, cap, cancellationToken),
+            cancellationToken);
+
     public Task<ActionAnswer> AskFounderAsync(
         SessionRequest request,
         string question,

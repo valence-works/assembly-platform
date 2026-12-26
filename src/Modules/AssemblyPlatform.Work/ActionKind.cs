@@ -10,4 +10,5 @@ internal enum ActionKind
     ReportFinding,
     ApproveReview,
     AskFounder,
+    RaiseCap,
 }

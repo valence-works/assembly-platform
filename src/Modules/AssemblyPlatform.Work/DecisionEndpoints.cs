@@ -8,7 +8,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AssemblyPlatform.Work;
 
-internal sealed record DecideRequest(DecisionKind Kind, string? Words, int? PlanNumber, string? Commit);
+internal sealed record DecideRequest(
+    DecisionKind Kind,
+    string? Words,
+    int? PlanNumber,
+    string? Commit,
+    Guid? TaskId,
+    decimal? Cap);
 
 internal sealed record DecisionResponse(
     Guid Id,
@@ -21,7 +27,7 @@ internal sealed record RefusalResponse(string Refusal);
 
 internal sealed record DecisionAddress(Guid OrganizationId, Guid OutcomeId, Guid Id);
 
-/// <summary>The founder's answers to a plan and to a result.</summary>
+/// <summary>What the founder decides about a plan, a result, or work that is under way.</summary>
 internal static class DecisionEndpoints
 {
     public static void Map(IEndpointRouteBuilder endpoints)
@@ -81,6 +87,8 @@ internal static class DecisionEndpoints
                     ? request.PlanNumber
                     : null,
                 Commit = request.Kind is DecisionKind.Accept or DecisionKind.AskForChanges ? request.Commit : null,
+                TaskId = request.Kind is DecisionKind.RaiseCap or DecisionKind.ReplaceAgent ? request.TaskId : null,
+                Cap = request.Kind == DecisionKind.RaiseCap ? request.Cap : null,
             },
             cancellationToken);
         return refusal is null

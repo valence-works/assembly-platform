@@ -85,7 +85,7 @@ public sealed class SessionTests(PlatformFixture platform) : IClassFixture<Platf
             [("Failed", "The agent crashed."), ("Failed", null)],
             sessions.Select(session => (session.State, session.Problem)));
         Assert.Equal(
-            "An agent stopped 2 times without finishing its work.", (await team.GetOutcomeAsync()).Obstacle);
+            "An agent stopped 2 times without finishing its work.", (await team.GetOutcomeAsync()).Obstacle?.Text);
     }
 
     [Fact]
@@ -174,7 +174,7 @@ public sealed class SessionTests(PlatformFixture platform) : IClassFixture<Platf
     {
         var team = await TestTeam.CreateAsync(platform, "Plan", "Assign", "Submit", "ReportFinding", "ApproveReview");
         await team.WaitForWorkerAsync();
-        Assert.Equal("This team has no lead.", (await team.GetOutcomeAsync()).Obstacle);
+        Assert.Equal("This team has no lead.", (await team.GetOutcomeAsync()).Obstacle?.Text);
 
         var task = await team.StartOneTaskAsync();
         var work = new TaskInProgress(team, task, Builder: team.Agent, Reviewer: team.Agent);
@@ -183,7 +183,7 @@ public sealed class SessionTests(PlatformFixture platform) : IClassFixture<Platf
         await team.WaitForWorkerAsync();
 
         Assert.Equal(
-            "No other agent of this team may review \"Write the file\".", (await team.GetOutcomeAsync()).Obstacle);
+            "No other agent of this team may review \"Write the file\".", (await team.GetOutcomeAsync()).Obstacle?.Text);
     }
 
     [Fact]

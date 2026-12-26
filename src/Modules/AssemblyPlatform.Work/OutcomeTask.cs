@@ -11,4 +11,7 @@ internal sealed class OutcomeTask
     public required int Position { get; init; }
     public required string Title { get; init; }
     public required string Check { get; init; }
+
+    /// <summary>What agents may spend on this task together, in dollars.</summary>
+    public required decimal Cap { get; set; }
 }

@@ -9,12 +9,15 @@ namespace AssemblyPlatform.Work;
 /// whether it was accepted or refused. Three refusals are not kept: an unknown agent, an id that was
 /// already used for something else, and a request that is too large.
 /// </summary>
+#pragma warning disable S107 // One entry point for everything an agent can do. The parts below do the work.
 internal sealed class TeamActions(
+#pragma warning restore S107
     AgentRequests requests,
     Plans plans,
     Assignments assignments,
     Submissions submissions,
-    Questions questions)
+    Questions questions,
+    Interventions interventions)
 {
     public Task<ActionAnswer> PlanAsync(
         AgentRequest request,
@@ -95,6 +98,27 @@ internal sealed class TeamActions(
             OnVersion(ActionKind.ApproveReview, Permission.ApproveReview, version, approval),
             outcome =>
                 submissions.ApproveAsync(outcome, version, request.AgentId, approval.Trim(), cancellationToken),
+            cancellationToken);
+
+    /// <summary>Whoever may hand out tasks may also raise what they cost, up to the founder's limit.</summary>
+    public Task<ActionAnswer> RaiseCapAsync(
+        AgentRequest request,
+        Guid outcomeId,
+        Guid taskId,
+        decimal cap,
+        CancellationToken cancellationToken) =>
+        requests.AnswerAsync(
+            request,
+            new AgentAction(
+                ActionKind.RaiseCap,
+                Permission.Assign,
+                outcomeId,
+                JsonSerializer.Serialize(new { taskId, cap }),
+                taskId,
+                History.Money(cap)),
+            async outcome => cap > (outcome.Rules.LeadMayRaiseCapTo ?? 0)
+                ? "Only the founder may raise the cap that far."
+                : await interventions.RaiseCapAsync(outcome, taskId, cap, cancellationToken),
             cancellationToken);
 
     public Task<ActionAnswer> AskFounderAsync(

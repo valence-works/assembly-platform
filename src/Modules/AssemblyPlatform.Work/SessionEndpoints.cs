@@ -14,6 +14,7 @@ internal sealed record SessionResponse(
     Guid? TaskId,
     SessionState State,
     string? Problem,
+    decimal Spent,
     DateTimeOffset StartedAt,
     DateTimeOffset? EndedAt);
 
@@ -41,6 +42,7 @@ internal static class SessionEndpoints
                 session.TaskId,
                 session.State,
                 session.Problem,
+                session.Spent,
                 session.StartedAt,
                 session.EndedAt))
             .ToListAsync(cancellationToken));

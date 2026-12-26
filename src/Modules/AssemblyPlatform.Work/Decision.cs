@@ -18,6 +18,12 @@ internal sealed record Decision
     /// <summary>The version the founder looked at. Only accepting and asking for changes have one.</summary>
     public required string? Commit { get; init; }
 
+    /// <summary>The task it is about. Null when that is the outcome as a whole.</summary>
+    public required Guid? TaskId { get; init; }
+
+    /// <summary>The new spending cap, in dollars. Only raising a cap has one.</summary>
+    public required decimal? Cap { get; init; }
+
     public DateTimeOffset DecidedAt { get; init; }
 }
 
@@ -29,4 +35,7 @@ internal enum DecisionKind
     Accept,
     AskForChanges,
     Reject,
+    RaiseCap,
+    TryAgain,
+    ReplaceAgent,
 }

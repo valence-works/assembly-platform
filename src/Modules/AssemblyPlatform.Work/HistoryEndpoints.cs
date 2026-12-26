@@ -54,7 +54,8 @@ internal static class HistoryEndpoints
             ? TypedResults.Ok(await ToResponses(
                 database.History
                     .Where(entry => entry.ProjectId == projectId)
-                    .Where(entry => entry.TaskId == null && entry.Kind != HistoryKind.ActionRefused))
+                    .Where(entry => entry.Kind != HistoryKind.ActionRefused
+                        && (entry.TaskId == null || entry.AgentId == null)))
                 .ToListAsync(cancellationToken))
             : TypedResults.NotFound();
 

@@ -9,8 +9,12 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
 {
     public const string Schema = "work";
 
+    /// <summary>Dollars, down to the hundredth of a cent, because one agent call can cost less than a cent.</summary>
+    private const int MoneyPrecision = 12;
+    private const int MoneyScale = 4;
+
     public DbSet<Outcome> Outcomes => Set<Outcome>();
-    public DbSet<OrganizationRules> Rules => Set<OrganizationRules>();
+    public DbSet<OrganizationSettings> Settings => Set<OrganizationSettings>();
     public DbSet<Decision> Decisions => Set<Decision>();
     public DbSet<OutcomeTask> Tasks => Set<OutcomeTask>();
     public DbSet<Assignment> Assignments => Set<Assignment>();
@@ -49,13 +53,18 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
         outcome.ComplexProperty(o => o.Rules, MapRules);
         outcome.HasIndex(o => new { o.OrganizationId, o.StatedAt });
 
-        var rules = modelBuilder.Entity<OrganizationRules>().ToTable("organization_rules");
-        rules.HasKey(r => r.OrganizationId);
-        rules.ComplexProperty(r => r.Rules, MapRules);
+        outcome.ComplexProperty(o => o.Obstacle, obstacle =>
+            obstacle.Property(o => o.Kind).HasConversion<string>().HasMaxLength(50));
+        outcome.Property(o => o.PlanningCap).HasPrecision(MoneyPrecision, MoneyScale);
+
+        var settings = modelBuilder.Entity<OrganizationSettings>();
+        settings.HasKey(s => s.OrganizationId);
+        settings.ComplexProperty(s => s.Rules, MapRules);
 
         var decision = modelBuilder.Entity<Decision>();
         decision.Property(d => d.Kind).HasConversion<string>().HasMaxLength(50);
         decision.Property(d => d.Words).HasMaxLength(Decision.MaximumWordsLength);
+        decision.Property(d => d.Cap).HasPrecision(MoneyPrecision, MoneyScale);
         decision.Property(d => d.Commit).HasMaxLength(Submission.CommitLength);
         decision.Property(d => d.DecidedAt).HasDefaultValueSql("clock_timestamp()");
         decision.HasOne<Outcome>().WithMany().HasForeignKey(d => d.OutcomeId).OnDelete(DeleteBehavior.Restrict);
@@ -66,6 +75,7 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
         var task = modelBuilder.Entity<OutcomeTask>();
         task.Property(t => t.Title).HasMaxLength(OutcomeTask.MaximumTitleLength);
         task.Property(t => t.Check).HasMaxLength(OutcomeTask.MaximumCheckLength);
+        task.Property(t => t.Cap).HasPrecision(MoneyPrecision, MoneyScale);
         task.HasOne<Outcome>().WithMany().HasForeignKey(t => t.OutcomeId).OnDelete(DeleteBehavior.Restrict);
         task.HasIndex(t => new { t.OutcomeId, t.Position }).IsUnique();
 
@@ -81,6 +91,7 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
         var session = modelBuilder.Entity<Session>();
         session.Property(s => s.Purpose).HasConversion<string>().HasMaxLength(50);
         session.Property(s => s.State).HasConversion<string>().HasMaxLength(50);
+        session.Property(s => s.Spent).HasPrecision(MoneyPrecision, MoneyScale);
         session.Property(s => s.Problem).HasMaxLength(Session.MaximumProblemLength);
         session.Property(s => s.StartedAt).HasDefaultValueSql("clock_timestamp()");
         session.HasOne<Outcome>().WithMany().HasForeignKey(s => s.OutcomeId).OnDelete(DeleteBehavior.Restrict);
@@ -122,8 +133,13 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
         entry.HasIndex(e => new { e.ProjectId, e.Id });
     }
 
-    private static void MapRules(ComplexPropertyBuilder<OutcomeRules> rules) =>
+    private static void MapRules(ComplexPropertyBuilder<OutcomeRules> rules)
+    {
         rules.Property(r => r.StartOfWork).HasConversion<string>().HasMaxLength(50);
+        rules.Property(r => r.StuckAgent).HasConversion<string>().HasMaxLength(50);
+        rules.Property(r => r.SpendingCap).HasPrecision(MoneyPrecision, MoneyScale);
+        rules.Property(r => r.LeadMayRaiseCapTo).HasPrecision(MoneyPrecision, MoneyScale);
+    }
 }
 
 internal sealed class WorkDbContextFactory : IDesignTimeDbContextFactory<WorkDbContext>

@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace AssemblyPlatform.Work;
 
 /// <summary>Adds what happened to the history, to be saved together with the change itself.</summary>
@@ -24,15 +26,22 @@ internal sealed class History(WorkDbContext database)
     }
 
     public void AddDecision(Outcome outcome, Decision decision) =>
-        AddWithoutAgent(outcome, KindOf(decision.Kind), decision.Words);
+        AddWithoutAgent(
+            outcome,
+            KindOf(decision.Kind),
+            decision.Cap is { } cap ? Money(cap) : decision.Words,
+            decision.TaskId);
+
+    public static string Money(decimal amount) =>
+        string.Create(CultureInfo.InvariantCulture, $"${amount:0.00}");
 
     /// <summary>For what the founder or Assembly itself did.</summary>
-    public void AddWithoutAgent(Outcome outcome, HistoryKind kind, string? text = null) =>
+    public void AddWithoutAgent(Outcome outcome, HistoryKind kind, string? text = null, Guid? taskId = null) =>
         database.Add(new HistoryEntry
         {
             ProjectId = outcome.ProjectId,
             OutcomeId = outcome.Id,
-            TaskId = null,
+            TaskId = taskId,
             Kind = kind,
             AgentId = null,
             Text = text,
@@ -59,6 +68,7 @@ internal sealed class History(WorkDbContext database)
         ActionKind.Submit => HistoryKind.VersionSubmitted,
         ActionKind.ReportFinding => HistoryKind.FindingReported,
         ActionKind.ApproveReview => HistoryKind.VersionApproved,
+        ActionKind.RaiseCap => HistoryKind.CapRaised,
         ActionKind.AskFounder => HistoryKind.QuestionAsked,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
@@ -70,6 +80,9 @@ internal sealed class History(WorkDbContext database)
         DecisionKind.Accept => HistoryKind.ResultAccepted,
         DecisionKind.AskForChanges => HistoryKind.ChangesAsked,
         DecisionKind.Reject => HistoryKind.Rejected,
+        DecisionKind.RaiseCap => HistoryKind.CapRaised,
+        DecisionKind.TryAgain => HistoryKind.WorkTriedAgain,
+        DecisionKind.ReplaceAgent => HistoryKind.AgentReplaced,
         _ => throw new ArgumentOutOfRangeException(nameof(decision), decision, null),
     };
 }

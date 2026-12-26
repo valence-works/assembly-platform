@@ -12,19 +12,18 @@ internal sealed class Assignment
     public AssignmentState State { get; private set; } = AssignmentState.Offered;
     public DateTimeOffset OfferedAt { get; init; }
 
-    public void Accept() => AnswerOffer(AssignmentState.Accepted);
-
-    public void Withdraw() => AnswerOffer(AssignmentState.Withdrawn);
-
-    private void AnswerOffer(AssignmentState answer)
+    public void Accept()
     {
         if (State != AssignmentState.Offered)
         {
-            throw new InvalidOperationException($"An assignment that is {State} cannot become {answer}.");
+            throw new InvalidOperationException($"An assignment that is {State} cannot be accepted.");
         }
 
-        State = answer;
+        State = AssignmentState.Accepted;
     }
+
+    /// <summary>Takes the task away again, whether or not the agent had accepted it.</summary>
+    public void Withdraw() => State = AssignmentState.Withdrawn;
 }
 
 internal enum AssignmentState

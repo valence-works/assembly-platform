@@ -8,7 +8,13 @@ using Microsoft.EntityFrameworkCore;
 namespace AssemblyPlatform.Work;
 
 /// <summary>A task and its current handoff, which is null until the task is first offered to an agent.</summary>
-internal sealed record TaskResponse(Guid Id, string Title, string Check, AssignmentResponse? Assignment);
+internal sealed record TaskResponse(
+    Guid Id,
+    string Title,
+    string Check,
+    decimal Cap,
+    decimal Spent,
+    AssignmentResponse? Assignment);
 
 internal sealed record AssignmentResponse(Guid AgentId, AssignmentState State);
 
@@ -44,6 +50,8 @@ internal static class ProgressEndpoints
                 task.Id,
                 task.Title,
                 task.Check,
+                task.Cap,
+                database.Sessions.Where(session => session.TaskId == task.Id).Sum(session => session.Spent),
                 database.Assignments
                     .Where(a => a.TaskId == task.Id && a.State != AssignmentState.Withdrawn)
                     .Select(a => new AssignmentResponse(a.AgentId, a.State))

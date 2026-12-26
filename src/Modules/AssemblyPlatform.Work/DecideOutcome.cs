@@ -8,6 +8,7 @@ internal sealed class DecideOutcome(
     WorkDbContext database,
     DatabaseTransaction transaction,
     WorkQueue queue,
+    Interventions interventions,
     History history)
 {
     /// <summary>Returns why nothing changed, or null when the decision holds.</summary>
@@ -27,7 +28,9 @@ internal sealed class DecideOutcome(
                 }
 
                 var outcome = await database.Outcomes.SingleAsync(o => o.Id == decision.OutcomeId, cancellationToken);
-                var refusal = outcome.Decide(decision);
+                var refusal = Outcome.IsAnswer(decision.Kind)
+                    ? outcome.Decide(decision)
+                    : await interventions.RunAsync(outcome, decision, cancellationToken);
                 if (refusal is not null)
                 {
                     return refusal;

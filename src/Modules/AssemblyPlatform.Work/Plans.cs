@@ -43,6 +43,7 @@ internal sealed class Plans(WorkDbContext database)
             Position = last + index + 1,
             Title = task.Title.Trim(),
             Check = task.Check.Trim(),
+            Cap = outcome.Rules.SpendingCap,
         }));
         return null;
     }

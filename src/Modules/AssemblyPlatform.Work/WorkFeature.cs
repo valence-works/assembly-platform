@@ -29,6 +29,10 @@ public sealed class WorkFeature : IWebShellFeature
             .AddScoped<ISessionActions, SessionActions>()
             .AddScoped<IAgentSessions, AgentSessions>()
             .AddScoped<NextSteps>()
+            .AddScoped<StuckWork>()
+            .AddScoped<Interventions>()
+            .AddScoped<ChangeSettings>()
+            .AddScoped<IPeriodicCheck, CheckOnWork>()
             .AddScoped<IQueueHandler, AdvanceOutcome>();
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints, IHostEnvironment? environment)
@@ -36,7 +40,7 @@ public sealed class WorkFeature : IWebShellFeature
         OutcomeEndpoints.Map(endpoints);
         NoteEndpoints.Map(endpoints);
         DecisionEndpoints.Map(endpoints);
-        RulesEndpoints.Map(endpoints);
+        SettingsEndpoints.Map(endpoints);
         ProgressEndpoints.Map(endpoints);
         SubmissionEndpoints.Map(endpoints);
         SessionEndpoints.Map(endpoints);
