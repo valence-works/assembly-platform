@@ -15,14 +15,15 @@ internal sealed class TestTeam
     private static readonly TimeSpan WorkerDeadline = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan AgentDeadline = TimeSpan.FromSeconds(90);
 
-    private readonly PlatformFixture platform;
     private readonly HttpClient client;
 
+    /// <summary>Null when the application is a program of its own, which a test cannot look inside.</summary>
+    private readonly PlatformFixture? platform;
+
     private TestTeam(PlatformFixture platform)
-    {
-        this.platform = platform;
-        client = platform.CreateFounder();
-    }
+        : this(platform.CreateFounder()) => this.platform = platform;
+
+    private TestTeam(HttpClient founder) => client = founder;
 
     public Guid Organization { get; private init; } = Guid.NewGuid();
     public Guid Outcome { get; private init; } = Guid.NewGuid();
@@ -68,16 +69,37 @@ internal sealed class TestTeam
     public static async Task<TestTeam> CreateRunningAsync(AgentFixture platform, string builderProgram, object rules)
     {
         var team = new TestTeam(platform);
-        await team.PutAsync(team.Root, new { name = "Harbor" });
-        await team.SetRulesAsync(rules);
-        await team.AddRepositoryAsync(await platform.CreateRepositoryAsync());
-        (team.Role, team.Agent) = await team.AddAgentToAsync(team.Organization, ["Plan", "Assign"], "Lead");
-        var (_, builder) = await team.AddAgentToAsync(team.Organization, ["Submit"], "Builder");
-        await team.AddAgentToAsync(team.Organization, ["ReportFinding", "ApproveReview"], "Reviewer");
-        await team.PickProgramAsync(builder, builderProgram);
-        await team.PickLeadAsync(team.Agent);
-        await team.StateOutcomeAsync();
+        await team.StartWorkingAsync(await platform.CreateRepositoryAsync(), rules, builderProgram);
         return team;
+    }
+
+    /// <summary>As above, on an application that is a program of its own.</summary>
+    public static async Task<TestTeam> CreateRunningAsync(
+        HttpClient founder,
+        string repositoryUrl,
+        object rules,
+        params string[] builderPrograms)
+    {
+        var team = new TestTeam(founder);
+        await team.StartWorkingAsync(repositoryUrl, rules, builderPrograms);
+        return team;
+    }
+
+    private async Task StartWorkingAsync(string repositoryUrl, object rules, params string[] builderPrograms)
+    {
+        await PutAsync(Root, new { name = "Harbor" });
+        await SetRulesAsync(rules);
+        await AddRepositoryAsync(repositoryUrl);
+        (Role, Agent) = await AddAgentToAsync(Organization, ["Plan", "Assign"], "Lead");
+        foreach (var program in builderPrograms)
+        {
+            var (_, builder) = await AddAgentToAsync(Organization, ["Submit"], "Builder");
+            await PickProgramAsync(builder, program);
+        }
+
+        await AddAgentToAsync(Organization, ["ReportFinding", "ApproveReview"], "Reviewer");
+        await PickLeadAsync(Agent);
+        await StateOutcomeAsync();
     }
 
     private static async Task<TestTeam> CreateOrganizationAsync(
@@ -109,7 +131,7 @@ internal sealed class TestTeam
     /// <summary>The same team, looking at another outcome of the same project.</summary>
     public async Task<TestTeam> StateAnotherOutcomeAsync()
     {
-        var team = new TestTeam(platform) { Organization = Organization, Role = Role, Agent = Agent };
+        var team = new TestTeam(platform!) { Organization = Organization, Role = Role, Agent = Agent };
         await team.StateOutcomeAsync();
         return team;
     }
@@ -146,6 +168,9 @@ internal sealed class TestTeam
         (await SetPermissionsAsync(role, permissions)).EnsureSuccessStatusCode();
         return (role, agent);
     }
+
+    public async Task<List<Guid>> ListAgentsOnAsync(string program) =>
+        (await GetAsync<AgentView>($"{Root}/agents")).FindAll(agent => agent.Program == program).ConvertAll(agent => agent.Id);
 
     public Task PickProgramAsync(Guid agent, string? program) =>
         PutAsync($"{Root}/agents/{agent}/program", new { program });
@@ -209,9 +234,9 @@ internal sealed class TestTeam
         GetAsync<SessionView>($"{Root}/outcomes/{Outcome}/sessions");
 
     /// <summary>Waits until the worker has put an agent to work, and returns its session.</summary>
-    public async Task<SessionView> WaitForSessionAsync(string purpose, int number = 1)
+    public async Task<SessionView> WaitForSessionAsync(string purpose, int number = 1, int seconds = 15)
     {
-        var deadline = DateTime.UtcNow + WorkerDeadline;
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(seconds);
         while (true)
         {
             var sessions = (await ListSessionsAsync()).FindAll(session => session.Purpose == purpose);
@@ -345,7 +370,7 @@ internal sealed class TestTeam
     public async Task<TResult> UseAsync<TService, TResult>(Func<TService, Task<TResult>> action)
         where TService : notnull
     {
-        await using var scope = await platform.Services.GetRequiredService<PlatformShell>().BeginScopeAsync(default);
+        await using var scope = await platform!.Services.GetRequiredService<PlatformShell>().BeginScopeAsync(default);
         return await action(scope.ServiceProvider.GetRequiredService<TService>());
     }
 

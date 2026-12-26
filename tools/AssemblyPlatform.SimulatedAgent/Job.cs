@@ -13,8 +13,9 @@ internal sealed partial class Job(string instructions)
     public string? RepositoryId =>
         RepositoryPattern().Matches(instructions) is { Count: > 1 } several ? several[0].Groups[1].Value : null;
 
-    public IEnumerable<string> UnassignedTasks =>
-        UnassignedPattern().Matches(instructions).Select(match => match.Groups[1].Value);
+    /// <summary>Tasks that nobody has, each with the line about who had it before.</summary>
+    public IEnumerable<(string TaskId, string HadItBefore)> UnassignedTasks =>
+        UnassignedPattern().Matches(instructions).Select(match => (match.Groups[1].Value, match.Groups[2].Value));
 
     public string CommitToReview => ReviewPattern().Match(instructions).Groups[1].Value;
 
@@ -32,9 +33,11 @@ internal sealed partial class Job(string instructions)
             .First(task => task.Contains($"Version {CommitToReview}", StringComparison.Ordinal))
             .Contains("- Finding:", StringComparison.Ordinal);
 
-    public string FindAgent(string role) =>
+    /// <summary>Prefers an agent that did not have the task before.</summary>
+    public string FindAgent(string role, string hadItBefore) =>
         AgentPattern().Matches(instructions)
-            .FirstOrDefault(match => match.Groups[1].Value.Contains(role, StringComparison.OrdinalIgnoreCase))
+            .Where(match => match.Groups[1].Value.Contains(role, StringComparison.OrdinalIgnoreCase))
+            .MinBy(match => hadItBefore.Contains(match.Groups[2].Value, StringComparison.Ordinal))
             ?.Groups[2].Value
         ?? throw new InvalidOperationException($"Nobody in this team is a {role}.");
 
@@ -50,7 +53,7 @@ internal sealed partial class Job(string instructions)
     [GeneratedRegex(@"^\d+\. ", RegexOptions.Multiline)]
     private static partial Regex TaskPattern();
 
-    [GeneratedRegex(@"\(task ([0-9a-f-]{36})\)\n   Check: [^\n]*\n   Agent: nobody yet")]
+    [GeneratedRegex(@"\(task ([0-9a-f-]{36})\)\n   Check: [^\n]*\n   Agent: nobody yet(?:\n   Had it before: ([^\n]*))?")]
     private static partial Regex UnassignedPattern();
 
     [GeneratedRegex(@"^Commit to review: ([0-9a-f]{40})", RegexOptions.Multiline)]

@@ -77,7 +77,8 @@ internal static class Instructions
         SessionPurpose.Assign =>
             """
             Use "assign" to give every task that nobody has yet to the agent whose role fits best. Whoever builds
-            a task cannot review it, so leave somebody who can.
+            a task cannot review it, so leave somebody who can. An agent that had a task before was taken off it, so
+            pick somebody else for that task when there is one.
             """,
         SessionPurpose.Build => DescribeBuilding(briefing),
         SessionPurpose.Review => DescribeReviewing(briefing),
@@ -128,10 +129,16 @@ internal static class Instructions
     private static string Describe(BriefedTask task, int number, IReadOnlyList<TeamAgent> team)
     {
         var holder = team.FirstOrDefault(agent => agent.Id == task.AgentId)?.Name;
+        var earlier = team.Where(agent => task.HadItBefore.Contains(agent.Id)).Select(agent => $"{agent.Name} (agent {agent.Id})");
         var text = new StringBuilder();
         text.AppendLine(CultureInfo.InvariantCulture, $"{number}. {task.Title} (task {task.Id})");
         text.AppendLine(CultureInfo.InvariantCulture, $"   Check: {task.Check}");
         text.AppendLine(CultureInfo.InvariantCulture, $"   Agent: {holder ?? "nobody yet"}");
+        if (task.AgentId is null && task.HadItBefore.Count > 0)
+        {
+            text.AppendLine(CultureInfo.InvariantCulture, $"   Had it before: {string.Join(", ", earlier)}");
+        }
+
         text.Append(CultureInfo.InvariantCulture, $"   Spent: ${task.Spent:0.00} of ${task.Cap:0.00}");
         foreach (var version in task.Versions)
         {
