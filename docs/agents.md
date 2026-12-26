@@ -44,8 +44,8 @@ The first program is the default. The founder can pick another one for each agen
 ## Try it without an account
 
 `scripts/run-simulated.sh` starts Assembly with an agent that follows a script, on a database of its own. There
-is no model behind it: its commits are real, its work is not. It needs a team with a lead, a role called
-"Builder" and another agent that may review.
+is no model behind it: its commits are real, its work is not. The team that Assembly offers for a new organization
+works. A team of your own needs a lead, a role with "Builder" in its name, and another agent that may review.
 
 ## Settings of a program
 

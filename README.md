@@ -21,8 +21,15 @@ dotnet run --project src/AssemblyPlatform.Host
 ```
 
 Then open the sign-in link that it prints. Every start has a new key, unless you
-[set one](#keep-one-key). To let agents work, [set them up](docs/agents.md) and
-[connect GitHub](docs/github.md), or run `scripts/run-simulated.sh` to look around without an account.
+[set one](#keep-one-key).
+
+**To look around first,** run `scripts/run-simulated.sh` after `scripts/build.sh` instead. It needs no account and no
+GitHub: agents follow a script, on a database of its own. Give it a repository on your disk, such as
+`file:///home/you/some-repository`.
+
+**To let real agents work,** [set them up](docs/agents.md) and [connect GitHub](docs/github.md). Start with a private
+repository that may break, a small outcome and a low spending cap.
+
 For front-end work, also run `npm --prefix src/web run dev`.
 
 `scripts/check.sh` runs what a pull request must pass. Tests create and drop their own databases.
