@@ -12,6 +12,7 @@ namespace AssemblyPlatform.Repositories;
 /// <param name="State">"open" or "closed".</param>
 /// <param name="Merged">Null in lists.</param>
 /// <param name="MergeableState">"clean" when it can be merged and every check passed. Null in lists.</param>
+/// <param name="UpdatedAt">When somebody last pushed to it or wrote something.</param>
 /// <param name="Head">What it wants to merge.</param>
 internal sealed record PullRequest(
     int Number,
@@ -19,6 +20,7 @@ internal sealed record PullRequest(
     string State,
     bool? Merged,
     string? MergeableState,
+    DateTimeOffset UpdatedAt,
     PullRequestHead Head);
 
 internal sealed record PullRequestHead(string Sha);
@@ -109,7 +111,9 @@ internal sealed class GitHub(IOptions<GitHubSettings> settings) : IDisposable
 
     private static HttpClient CreateClient(GitHubSettings settings)
     {
-        var client = new HttpClient { BaseAddress = settings.ApiUrl, Timeout = TimeSpan.FromSeconds(30) };
+        // Following a redirect would drop the token, and GitHub would then seem to refuse it.
+        var handler = new HttpClientHandler { AllowAutoRedirect = false };
+        var client = new HttpClient(handler) { BaseAddress = settings.ApiUrl, Timeout = TimeSpan.FromSeconds(30) };
         client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("AssemblyPlatform", null));
         client.DefaultRequestHeaders.Accept.Add(new("application/vnd.github+json"));
         client.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
@@ -133,8 +137,10 @@ internal sealed class GitHub(IOptions<GitHubSettings> settings) : IDisposable
             return (await response.Content.ReadFromJsonAsync<T>(Json, cancellationToken))!;
         }
 
-        throw new DeliveryException(response.StatusCode switch
+        throw new RepositoryException(response.StatusCode switch
         {
+            HttpStatusCode.Moved or HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect =>
+                "This repository moved on GitHub. Add it to the project again under its new address.",
             HttpStatusCode.Unauthorized => "GitHub no longer accepts Assembly's token.",
             HttpStatusCode.NotFound => "GitHub does not know this repository, or Assembly's token has no access to it.",
             _ => $"GitHub answered: {await ReadMessageAsync(response, cancellationToken)}",
@@ -150,7 +156,7 @@ internal sealed class GitHub(IOptions<GitHubSettings> settings) : IDisposable
         catch (Exception exception) when (exception is HttpRequestException
             || (exception is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            throw new DeliveryException("GitHub cannot be reached. Assembly keeps trying.");
+            throw new RepositoryException("GitHub cannot be reached. Assembly keeps trying.");
         }
     }
 
@@ -162,7 +168,7 @@ internal sealed class GitHub(IOptions<GitHubSettings> settings) : IDisposable
         try
         {
             var problem = await response.Content.ReadFromJsonAsync<GitHubProblem>(Json, cancellationToken);
-            var details = problem?.Errors?.Select(error => error.Message).OfType<string>() ?? [];
+            var details = problem?.Errors?.Select(error => error.Message ?? $"{error.Field}: {error.Code}") ?? [];
             return string.Join(' ', [problem?.Message ?? $"{(int)response.StatusCode}", .. details]);
         }
         catch (JsonException)
@@ -175,5 +181,5 @@ internal sealed class GitHub(IOptions<GitHubSettings> settings) : IDisposable
 
     private sealed record GitHubProblem(string? Message, List<GitHubError>? Errors);
 
-    private sealed record GitHubError(string? Message);
+    private sealed record GitHubError(string? Message, string? Field, string? Code);
 }

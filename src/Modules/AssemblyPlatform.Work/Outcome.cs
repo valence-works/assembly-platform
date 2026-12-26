@@ -76,11 +76,14 @@ internal sealed class Outcome
         ResultCommit = commit;
     }
 
-    /// <summary>A result that is merged is accepted, also when the founder did so on GitHub without a word here.</summary>
+    /// <summary>
+    /// A result that is merged is accepted, also when the founder did so on GitHub without a word here. When the
+    /// founder asked for changes in the meantime, the work on those goes on.
+    /// </summary>
     public void Deliver(Delivery delivery)
     {
         Delivery = delivery;
-        if (delivery.State == DeliveryState.Merged)
+        if (delivery.State == DeliveryState.Merged && (IsClosed || State == OutcomeState.Ready))
         {
             MergedAt ??= DateTimeOffset.UtcNow;
             State = IsClosed ? State : OutcomeState.Accepted;

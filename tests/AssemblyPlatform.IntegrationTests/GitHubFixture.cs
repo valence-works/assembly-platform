@@ -32,13 +32,16 @@ public sealed class GitHubFixture : PlatformFixture
         return $"https://github.com/harbor/{name}";
     }
 
+    /// <summary>The folder behind an address.</summary>
+    public string PathOf(string url) => Path.Combine(folder.FullName, Path.GetFileName(url));
+
     /// <summary>Does what an agent does up to submitting: commits in a workspace. Returns the commit.</summary>
-    internal async Task<string> BuildAsync(ISourceCode sourceCode, ProjectRepository repository)
+    internal async Task<string> BuildAsync(ISourceCode sourceCode, ProjectRepository repository, string? start = null)
     {
         var workspace = Path.Combine(folder.FullName, Guid.NewGuid().ToString("N"));
-        await sourceCode.CopyToAsync(repository, null, workspace, default);
-        var commit = await TestGit.CommitAsync(workspace, "work");
-        Assert.Null(await sourceCode.KeepAsync(repository.Id, workspace, commit, null, default));
+        await sourceCode.CopyToAsync(repository, start, workspace, default);
+        var commit = await TestGit.CommitAsync(workspace, Guid.NewGuid().ToString("N"));
+        Assert.Null(await sourceCode.KeepAsync(repository.Id, workspace, commit, start, default));
         return commit;
     }
 

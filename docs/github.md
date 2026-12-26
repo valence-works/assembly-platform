@@ -26,7 +26,7 @@ The rule `merging` says who merges:
 | `AfterReview` | Assembly merges once the result passed its review, without asking you. |
 
 Assembly only merges the exact commit that was reviewed, and only when GitHub says that nothing stands in the way
-and no check failed. It looks a minute after opening the pull request at the earliest. When your checks matter,
+and no check failed. It leaves a pull request alone for a minute after each change, so that checks can start. When your checks matter,
 [require them on the branch](https://docs.github.com/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches),
 so that GitHub itself refuses a merge without them. The repository has to allow merge commits.
 
@@ -35,7 +35,8 @@ Rejecting a result closes its pull request. An outcome that waits for another st
 ## Other places
 
 A repository that is not on GitHub gets the branch, but no pull request. You merge it yourself, whatever the rule
-says, and Assembly notices. Git uses the access that is set up on your machine.
+says, and Assembly notices once the reviewed commit is in the default branch. It does not recognize a squashed or
+rebased one. Git uses the access that is set up on your machine.
 
 `Repositories:Folder` is where Assembly keeps its own copy of each repository. `Repositories:CheckInterval` is how
-often it looks at a pull request, and is a minute when left out.
+often it looks at a pull request and how long it leaves checks to start, and is a minute when left out.

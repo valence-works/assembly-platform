@@ -97,6 +97,35 @@ public sealed class SourceCodeTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_empty_repository_is_refused()
+    {
+        var empty = Path.Combine(folder.FullName, "empty");
+        Directory.CreateDirectory(empty);
+        await TestGit.RunAsync(empty, "init", "--quiet");
+        repository = new(Guid.NewGuid(), new Uri(empty).AbsoluteUri);
+
+        var refusal = await Assert.ThrowsAsync<RepositoryException>(() => CopyAsync("workspace"));
+
+        Assert.Equal("This repository is empty. Add a first commit to it.", refusal.Message);
+    }
+
+    [Fact]
+    public async Task A_result_never_replaces_what_somebody_else_pushed()
+    {
+        var workspace = await CopyAsync("workspace");
+        var result = await TestGit.CommitAsync(workspace, "result");
+        await KeepAsync(workspace, result);
+        await TestGit.RunAsync(Origin, "checkout", "--quiet", "-b", "shared");
+        var elsewhere = await TestGit.CommitAsync(Origin, "elsewhere");
+        await TestGit.RunAsync(Origin, "checkout", "--quiet", "main");
+
+        await Assert.ThrowsAsync<RepositoryException>(() =>
+            sourceCode.PushAsync(repository, result, "shared", default));
+
+        Assert.Equal(elsewhere, await TestGit.RunAsync(Origin, "rev-parse", "shared"));
+    }
+
+    [Fact]
     public async Task Work_that_shares_no_history_is_refused()
     {
         var workspace = await CopyAsync("workspace");

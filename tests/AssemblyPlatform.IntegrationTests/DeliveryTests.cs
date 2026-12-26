@@ -85,29 +85,108 @@ public sealed class DeliveryTests(GitHubFixture platform) : IClassFixture<GitHub
         Assert.False(pull.IsMerged);
     }
 
+    [Fact]
+    public async Task What_the_founder_decides_during_a_look_counts()
+    {
+        var (team, pull) = await FinishAsync("AfterReview", mergeableState: "blocked");
+        pull.WhileLooking = async () =>
+        {
+            pull.WhileLooking = null;
+            pull.MergeableState = "clean";
+            (await team.AskForChangesAsync("Use commas")).EnsureSuccessStatusCode();
+        };
+
+        await WaitUntilAsync(() => pull.WhileLooking is null);
+        await team.WaitForWorkerAsync();
+        await Task.Delay(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+
+        Assert.False(pull.IsMerged);
+        Assert.Equal("WaitingForPlan", (await team.GetOutcomeAsync()).State);
+    }
+
+    [Fact]
+    public async Task A_second_version_goes_to_the_same_pull_request()
+    {
+        var (team, pull) = await FinishAsync("ByFounder");
+        var first = (await team.GetOutcomeAsync()).ResultCommit;
+        (await team.AskForChangesAsync("Use commas")).EnsureSuccessStatusCode();
+
+        var second = await BuildAsync(team, first);
+
+        var delivered = await team.WaitForOutcomeAsync(outcome => outcome.Delivery?.Commit == second);
+        Assert.Equal(pull, platform.GitHub.Find(delivered.Delivery!.PullRequestUrl!));
+        Assert.Null(delivered.Delivery.Problem);
+    }
+
+    [Fact]
+    public async Task An_answer_that_got_lost_does_not_lead_to_a_second_pull_request()
+    {
+        platform.GitHub.LosesNextAnswer = true;
+
+        var (team, _) = await FinishAsync("ByFounder");
+
+        Assert.False(platform.GitHub.LosesNextAnswer);
+        Assert.Equal(1, platform.GitHub.CountFor(Assert.Single(await team.ListRepositoriesAsync()).Url));
+    }
+
+    [Fact]
+    public async Task A_repository_that_is_not_on_GitHub_gets_the_branch()
+    {
+        var path = platform.PathOf(await platform.CreateRepositoryAsync());
+        var team = await CreateTeamAsync(new Uri(path).AbsoluteUri, "AfterReview");
+        var commit = await BuildAsync(team);
+        var offered = await team.WaitForOutcomeAsync(outcome => outcome.Delivery?.Commit == commit);
+        Assert.Equal("Open", offered.Delivery?.State);
+
+        Directory.Move(path, $"{path}.away");
+        var lost = await team.WaitForOutcomeAsync(outcome => outcome.Delivery?.Problem is not null);
+        Assert.StartsWith("Git could not fetch", lost.Delivery?.Problem, StringComparison.Ordinal);
+        Directory.Move($"{path}.away", path);
+        await team.WaitForOutcomeAsync(outcome => outcome.Delivery?.Problem is null);
+
+        await TestGit.RunAsync(path, "merge", "--quiet", offered.Delivery!.Branch);
+        await team.WaitForOutcomeAsync(outcome => outcome is { State: "Accepted", Delivery.State: "Merged" });
+    }
+
     /// <summary>Has a result built and reviewed, and returns the pull request Assembly opened for it.</summary>
     private async Task<(TestTeam Team, FakePullRequest Pull)> FinishAsync(
         string merging,
         string mergeableState = "clean")
     {
         platform.GitHub.NewState = mergeableState;
-        var url = await platform.CreateRepositoryAsync();
-        var team = await TestTeam.CreateAsync(
-            platform, ["Plan", "Assign"], new { startOfWork = "RightAway", merging }, url);
-        var commit = await team.UseAsync<ISourceCode, string>(async sourceCode =>
-            await platform.BuildAsync(sourceCode, Assert.Single(await team.ListRepositoriesAsync())));
-        await team.FinishAsync(commit);
-        await team.WaitForWorkerAsync();
+        var team = await CreateTeamAsync(await platform.CreateRepositoryAsync(), merging);
+        await BuildAsync(team);
         var outcome = await team.WaitForOutcomeAsync(outcome => outcome.Delivery?.PullRequestUrl is not null);
         return (team, platform.GitHub.Find(outcome.Delivery!.PullRequestUrl!));
     }
 
+    private Task<TestTeam> CreateTeamAsync(string repositoryUrl, string merging) =>
+        TestTeam.CreateAsync(
+            platform, ["Plan", "Assign"], new { startOfWork = "RightAway", merging }, repositoryUrl);
+
+    /// <summary>Returns the commit that passed its review.</summary>
+    private async Task<string> BuildAsync(TestTeam team, string? start = null)
+    {
+        var commit = await team.UseAsync<ISourceCode, string>(async sourceCode =>
+            await platform.BuildAsync(sourceCode, Assert.Single(await team.ListRepositoriesAsync()), start));
+        await team.FinishAsync(commit);
+        await team.WaitForWorkerAsync();
+        return commit;
+    }
+
     /// <summary>Waits until Assembly saw the pull request again, and could have done something about it.</summary>
-    private static async Task WaitForLooksAsync(FakePullRequest pull)
+    private static Task WaitForLooksAsync(FakePullRequest pull)
     {
         var enough = pull.Looks + 2;
-        while (pull.Looks < enough)
+        return WaitUntilAsync(() => pull.Looks >= enough);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> isReached)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        while (!isReached())
         {
+            Assert.True(DateTime.UtcNow < deadline, "It did not happen.");
             await Task.Delay(100, TestContext.Current.CancellationToken);
         }
     }

@@ -13,9 +13,8 @@ internal sealed class Deliveries(
 {
     public const int MaximumProblemLength = 1000;
 
-    public async Task<List<ReviewedResult>> ListAsync(CancellationToken cancellationToken)
-    {
-        var outcomes = await database.Outcomes
+    private IQueryable<Outcome> Undelivered =>
+        database.Outcomes
             .AsNoTracking()
             .Where(outcome => outcome.MergedAt == null && outcome.ResultCommit != null && outcome.RepositoryId != null)
             .Where(outcome => outcome.State == OutcomeState.Ready
@@ -23,17 +22,15 @@ internal sealed class Deliveries(
                 || (outcome.State == OutcomeState.Rejected && outcome.Delivery!.State == DeliveryState.Open))
             .Where(outcome => !database.Settings.Any(settings =>
                 settings.OrganizationId == outcome.OrganizationId && settings.IsPaused))
-            .OrderBy(outcome => outcome.StatedAt)
-            .ToListAsync(cancellationToken);
-        return outcomes.ConvertAll(outcome => new ReviewedResult(
-            outcome.Id,
-            outcome.ProjectId,
-            outcome.RepositoryId!.Value,
-            outcome.Statement,
-            outcome.ResultCommit!,
-            FindGoal(outcome),
-            outcome.Delivery));
-    }
+            .OrderBy(outcome => outcome.StatedAt);
+
+    public async Task<List<ReviewedResult>> ListAsync(CancellationToken cancellationToken) =>
+        (await Undelivered.ToListAsync(cancellationToken)).ConvertAll(Describe);
+
+    public async Task<ReviewedResult?> FindAsync(Guid outcomeId, CancellationToken cancellationToken) =>
+        await Undelivered.SingleOrDefaultAsync(outcome => outcome.Id == outcomeId, cancellationToken) is { } outcome
+            ? Describe(outcome)
+            : null;
 
     public Task RecordAsync(Guid outcomeId, Delivery delivery, CancellationToken cancellationToken) =>
         transaction.RunExclusiveAsync(
@@ -43,7 +40,7 @@ internal sealed class Deliveries(
                 var outcome = await database.Outcomes.SingleAsync(o => o.Id == outcomeId, cancellationToken);
                 var earlier = outcome.Delivery;
                 outcome.Deliver(delivery with { Problem = Shorten(delivery.Problem) });
-                if (earlier?.PullRequestUrl is null && delivery.PullRequestUrl is { } opened)
+                if (delivery.PullRequestUrl is { } opened && opened != earlier?.PullRequestUrl)
                 {
                     history.AddWithoutAgent(outcome, HistoryKind.PullRequestOpened, opened);
                 }
@@ -57,6 +54,16 @@ internal sealed class Deliveries(
                 return await database.SaveChangesAsync(cancellationToken);
             },
             cancellationToken);
+
+    private static ReviewedResult Describe(Outcome outcome) =>
+        new(
+            outcome.Id,
+            outcome.ProjectId,
+            outcome.RepositoryId!.Value,
+            outcome.Statement,
+            outcome.ResultCommit!,
+            FindGoal(outcome),
+            outcome.Delivery);
 
     private static DeliveryGoal FindGoal(Outcome outcome)
     {

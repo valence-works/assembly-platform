@@ -9,7 +9,8 @@ internal sealed class RepositorySettings
     public string Folder { get; init; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assembly", "repositories");
 
-    /// <summary>How often to look whether a result can be merged or was merged.</summary>
+    /// <summary>How often to look whether a result can be merged or was merged, and how long to leave
+    /// checks to start before merging.</summary>
     public TimeSpan CheckInterval { get; init; } = TimeSpan.FromMinutes(1);
 }
 

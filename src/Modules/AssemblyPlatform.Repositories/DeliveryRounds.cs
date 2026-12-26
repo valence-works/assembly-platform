@@ -40,18 +40,20 @@ internal sealed partial class DeliveryRounds(
         {
             await using var scope = scopes.CreateAsyncScope();
             var results = await scope.ServiceProvider.GetRequiredService<IDeliveries>().ListAsync(stopping.Token);
-            var now = DateTimeOffset.UtcNow;
             var remembered = lookedAt;
             lookedAt = [];
             foreach (var result in results)
             {
                 var key = (result.OutcomeId, result.Commit, result.Goal);
-                var isDue = !remembered.TryGetValue(key, out var last) || now - last >= settings.Value.CheckInterval;
-                lookedAt[key] = isDue ? now : last;
-                if (isDue)
+                if (remembered.TryGetValue(key, out var last)
+                    && DateTimeOffset.UtcNow - last < settings.Value.CheckInterval)
                 {
-                    await DeliverAsync(result);
+                    lookedAt[key] = last;
+                    continue;
                 }
+
+                await DeliverAsync(result.OutcomeId);
+                lookedAt[key] = DateTimeOffset.UtcNow;
             }
         }
         catch (OperationCanceledException) when (stopping.IsCancellationRequested)
@@ -65,16 +67,16 @@ internal sealed partial class DeliveryRounds(
     }
 
     /// <summary>In a scope of its own, so that one that fails does not get in the way of the others.</summary>
-    private async Task DeliverAsync(ReviewedResult result)
+    private async Task DeliverAsync(Guid outcomeId)
     {
         try
         {
             await using var scope = scopes.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<DeliverResult>().RunAsync(result, stopping.Token);
+            await scope.ServiceProvider.GetRequiredService<DeliverResult>().RunAsync(outcomeId, stopping.Token);
         }
         catch (Exception exception) when (!stopping.IsCancellationRequested)
         {
-            LogDeliveryFailed(result.OutcomeId, exception);
+            LogDeliveryFailed(outcomeId, exception);
         }
     }
 

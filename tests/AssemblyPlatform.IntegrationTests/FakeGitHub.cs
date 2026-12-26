@@ -39,6 +39,17 @@ internal sealed class FakeGitHub(string folder) : IAsyncDisposable
     /// <summary>What pull requests say from now on when they are opened.</summary>
     public string NewState { get; set; } = "clean";
 
+    /// <summary>Opens the next pull request, but fails to say so.</summary>
+    public bool LosesNextAnswer { get; set; }
+
+    public int CountFor(string repositoryUrl)
+    {
+        lock (gate)
+        {
+            return pullRequests.Count(pull => repositoryUrl.EndsWith(pull.Repository, StringComparison.Ordinal));
+        }
+    }
+
     public FakePullRequest Find(string url)
     {
         var parts = new Uri(url).AbsolutePath.Split('/');
@@ -74,11 +85,12 @@ internal sealed class FakeGitHub(string folder) : IAsyncDisposable
         await TestGit.RunAsync(PathOf(pull), "update-ref", branch, commit);
     }
 
-    private Task<object> LookAsync(string name, int number)
+    private async Task<object> LookAsync(string name, int number)
     {
         var pull = Find(name, number);
         pull.Looks++;
-        return DescribeAsync(pull);
+        await (pull.WhileLooking?.Invoke() ?? Task.CompletedTask);
+        return await DescribeAsync(pull);
     }
 
     private static Task RefuseAsync(HttpContext context)
@@ -106,6 +118,12 @@ internal sealed class FakeGitHub(string folder) : IAsyncDisposable
         {
             pull = new(name, pullRequests.Count + 1, request.Title, request.Head) { MergeableState = NewState };
             pullRequests.Add(pull);
+        }
+
+        if (LosesNextAnswer)
+        {
+            LosesNextAnswer = false;
+            return Results.StatusCode(StatusCodes.Status502BadGateway);
         }
 
         return Results.Json(await DescribeAsync(pull), statusCode: StatusCodes.Status201Created);
@@ -136,6 +154,7 @@ internal sealed class FakeGitHub(string folder) : IAsyncDisposable
         state = pull.State,
         merged = pull.IsMerged,
         mergeable_state = pull.MergeableState,
+        updated_at = "2026-01-01T00:00:00Z",
         head = new { sha = await FindHeadAsync(pull) },
     };
 
@@ -160,6 +179,9 @@ internal sealed class FakePullRequest(string repository, int number, string titl
 
     /// <summary>How often Assembly looked at it.</summary>
     public int Looks { get; set; }
+
+    /// <summary>What happens elsewhere before Assembly gets its answer.</summary>
+    public Func<Task>? WhileLooking { get; set; }
 
     public bool IsMerged { get; set; }
 }

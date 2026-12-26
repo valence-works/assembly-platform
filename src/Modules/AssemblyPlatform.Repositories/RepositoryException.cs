@@ -7,4 +7,4 @@ namespace AssemblyPlatform.Repositories;
     "Design",
     "S3871:Exception types should be public",
     Justification = "It never leaves this module, and only the feature class of a module is public.")]
-internal sealed class DeliveryException(string message) : Exception(message);
+internal sealed class RepositoryException(string message) : Exception(message);

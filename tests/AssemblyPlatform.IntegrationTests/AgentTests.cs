@@ -29,21 +29,6 @@ public sealed class AgentTests(AgentFixture platform) : IClassFixture<AgentFixtu
     }
 
     [Fact]
-    public async Task A_result_reaches_a_repository_that_is_not_on_GitHub()
-    {
-        var team = await TestTeam.CreateRunningAsync(platform, "good", RightAway);
-        var offered = await team.WaitForOutcomeAsync(outcome => outcome.Delivery?.Commit is not null);
-        Assert.Equal(offered.ResultCommit, offered.Delivery!.Commit);
-        Assert.Equal("Open", offered.Delivery.State);
-
-        var path = new Uri(Assert.Single(await team.ListRepositoriesAsync()).Url).LocalPath;
-        await TestGit.RunAsync(path, "merge", "--quiet", offered.Delivery.Branch);
-
-        Assert.Equal(
-            "Accepted", (await team.WaitForOutcomeAsync(outcome => outcome.Delivery?.State == "Merged")).State);
-    }
-
-    [Fact]
     public async Task Whoever_takes_over_finds_unfinished_work()
     {
         var team = await TestTeam.CreateRunningAsync(platform, "crash-once", RightAway);

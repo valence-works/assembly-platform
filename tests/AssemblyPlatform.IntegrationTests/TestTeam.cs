@@ -173,6 +173,10 @@ internal sealed class TestTeam
     public async Task<HttpResponseMessage> AcceptAsync() =>
         await DecideAsync(Guid.NewGuid(), "Accept", commit: (await GetOutcomeAsync()).ResultCommit);
 
+    /// <summary>Asks for changes to whatever result is there.</summary>
+    public async Task<HttpResponseMessage> AskForChangesAsync(string words) =>
+        await DecideAsync(Guid.NewGuid(), "AskForChanges", words, (await GetOutcomeAsync()).ResultCommit);
+
     /// <summary>Changes how work goes that is already under way.</summary>
     public Task<HttpResponseMessage> InterveneAsync(string kind, Guid? taskId = null, decimal? cap = null) =>
         PutDecisionAsync(
@@ -293,7 +297,8 @@ internal sealed class TestTeam
     {
         var (_, builder) = await AddAgentAsync("Submit");
         var (_, reviewer) = await AddAgentAsync("ReportFinding", "ApproveReview");
-        var work = new TaskInProgress(this, Assert.Single(await ListTasksAsync()).Id, builder, reviewer);
+        var work = new TaskInProgress(
+            this, Assert.Single(await ListTasksAsync(), task => task.Assignment is null).Id, builder, reviewer);
         await work.TakeAsync();
         await work.SubmitAsync(commit);
         await work.ApproveAsync(commit);

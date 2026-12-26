@@ -6,6 +6,9 @@ public interface IDeliveries
     /// <summary>Everything that is not where the founder wants it yet, except in organizations that are paused.</summary>
     Task<List<ReviewedResult>> ListAsync(CancellationToken cancellationToken);
 
+    /// <summary>As it is right now, because the founder may have changed it. Null when there is nothing left to do.</summary>
+    Task<ReviewedResult?> FindAsync(Guid outcomeId, CancellationToken cancellationToken);
+
     /// <summary>Keeps how far it is. Once merged, whatever waited for this outcome starts.</summary>
     Task RecordAsync(Guid outcomeId, Delivery delivery, CancellationToken cancellationToken);
 }

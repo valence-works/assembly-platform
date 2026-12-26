@@ -26,7 +26,7 @@ internal static class Git
         var result = await TryRunAsync(folder, arguments, cancellationToken, environment);
         return result.Succeeded
             ? result.Output.Trim()
-            : throw new InvalidOperationException($"git {arguments[0]} failed: {result.Error.Trim()}");
+            : throw new RepositoryException($"Git could not {arguments[0]}: {result.Error.Trim()}");
     }
 
     [SuppressMessage(
@@ -69,7 +69,8 @@ internal static class Git
         {
             process.Kill(entireProcessTree: true);
             cancellationToken.ThrowIfCancellationRequested();
-            throw new TimeoutException($"git {arguments[0]} took longer than {TimeLimit.TotalMinutes} minutes.");
+            throw new RepositoryException(
+                $"Git gave up on {arguments[0]}, which took longer than {TimeLimit.TotalMinutes} minutes.");
         }
     }
 }

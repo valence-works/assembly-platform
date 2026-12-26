@@ -91,17 +91,15 @@ internal sealed class SourceCode(IOptions<RepositorySettings> settings, GitHub g
                     || !(await Git.TryRunAsync(
                         copy, ["rev-parse", "--verify", "--quiet", KeptVersion(commit)], cancellationToken)).Succeeded)
                 {
-                    throw new DeliveryException("Assembly no longer has this version. Ask for changes to have it rebuilt.");
+                    throw new RepositoryException("Assembly no longer has this version, so it cannot deliver it.");
                 }
 
-                var pushed = await Git.TryRunAsync(
+                await Git.RunAsync(
                     copy,
                     ["push", "--quiet", repository.Url, $"{KeptVersion(commit)}:refs/heads/{branch}"],
                     cancellationToken,
                     gitHub.AllowGit(repository.Url));
-                return pushed.Succeeded
-                    ? true
-                    : throw new DeliveryException($"Git could not push the result: {pushed.Error.Trim()}");
+                return true;
             },
             cancellationToken);
 
@@ -133,12 +131,26 @@ internal sealed class SourceCode(IOptions<RepositorySettings> settings, GitHub g
                 copy, ["merge-base", "--is-ancestor", startCommit, commit], cancellationToken)).Succeeded;
         }
 
-        var hasHistory = await Git.TryRunAsync(copy, ["rev-parse", "--verify", "--quiet", "HEAD"], cancellationToken);
-        return !hasHistory.Succeeded
-            || (await Git.TryRunAsync(copy, ["merge-base", "HEAD", commit], cancellationToken)).Succeeded;
+        return (await Git.TryRunAsync(copy, ["merge-base", "HEAD", commit], cancellationToken)).Succeeded;
     }
 
+    /// <summary>
+    /// Refuses an empty repository, because GitHub would make the first branch that arrives the default one, and
+    /// a result would be in place without anybody merging it.
+    /// </summary>
     private async Task UpdateAsync(
+        ProjectRepository repository,
+        string copy,
+        CancellationToken cancellationToken)
+    {
+        await FetchAsync(repository, copy, cancellationToken);
+        if (!(await Git.TryRunAsync(copy, ["rev-parse", "--verify", "--quiet", "HEAD"], cancellationToken)).Succeeded)
+        {
+            throw new RepositoryException("This repository is empty. Add a first commit to it.");
+        }
+    }
+
+    private async Task FetchAsync(
         ProjectRepository repository,
         string copy,
         CancellationToken cancellationToken)

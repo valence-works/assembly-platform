@@ -1,5 +1,6 @@
 using AssemblyPlatform.Organizations.Contracts;
 using AssemblyPlatform.Work.Contracts;
+using Microsoft.Extensions.Options;
 
 namespace AssemblyPlatform.Repositories;
 
@@ -11,27 +12,38 @@ internal sealed class DeliverResult(
     IDeliveries deliveries,
     IOrganizationDirectory organizations,
     SourceCode sourceCode,
-    GitHub gitHub)
+    GitHub gitHub,
+    IOptions<RepositorySettings> settings)
 {
     private const int MaximumTitleLength = 100;
 
-    public async Task RunAsync(ReviewedResult result, CancellationToken cancellationToken)
+    public async Task RunAsync(Guid outcomeId, CancellationToken cancellationToken)
     {
-        var known = result.Delivery
-            ?? new Delivery($"assembly/{result.OutcomeId}", null, null, null, DeliveryState.Open, null);
+        if (await deliveries.FindAsync(outcomeId, cancellationToken) is not { } result)
+        {
+            return;
+        }
+
+        if (result.Delivery is not { } known)
+        {
+            // Before anything leaves, so that a rejection knows there may be something to take back.
+            known = new Delivery($"assembly/{result.OutcomeId}", null, null, null, DeliveryState.Open, null);
+            await deliveries.RecordAsync(outcomeId, known, cancellationToken);
+        }
+
         Delivery delivery;
         try
         {
             delivery = await DeliverAsync(result, known, cancellationToken);
         }
-        catch (DeliveryException exception)
+        catch (RepositoryException exception)
         {
             delivery = known with { Problem = exception.Message };
         }
 
-        if (delivery != result.Delivery)
+        if (delivery != known)
         {
-            await deliveries.RecordAsync(result.OutcomeId, delivery, cancellationToken);
+            await deliveries.RecordAsync(outcomeId, delivery, cancellationToken);
         }
     }
 
@@ -42,33 +54,58 @@ internal sealed class DeliverResult(
     {
         var repositories = await organizations.ListRepositoriesAsync(result.ProjectId, cancellationToken);
         var repository = repositories.Find(r => r.Id == result.RepositoryId)
-            ?? throw new DeliveryException("The repository of this outcome is no longer part of the project.");
+            ?? throw new RepositoryException("The repository of this outcome is no longer part of the project.");
         var isOnGitHub = GitHubRepository.TryParse(repository.Url, out var name);
         if (isOnGitHub && !gitHub.IsConnected)
         {
-            throw new DeliveryException("Assembly has no access to GitHub yet. Set GitHub:Token in its configuration.");
+            throw new RepositoryException("Assembly has no access to GitHub yet. Set GitHub:Token in its configuration.");
         }
 
-        if (result.Goal != DeliveryGoal.Withdraw && known.Commit != result.Commit)
+        if (result.Goal == DeliveryGoal.Withdraw)
+        {
+            return isOnGitHub
+                ? await WithdrawAsync(name!, known, cancellationToken)
+                : known with { State = DeliveryState.Withdrawn, Problem = null };
+        }
+
+        var isNew = known.Commit != result.Commit;
+        if ((isNew || !isOnGitHub) && await sourceCode.IsMergedAsync(repository, result.Commit, cancellationToken))
+        {
+            return known with { Commit = result.Commit, State = DeliveryState.Merged, Problem = null };
+        }
+
+        if (isNew)
         {
             await sourceCode.PushAsync(repository, result.Commit, known.Branch, cancellationToken);
             known = known with { Commit = result.Commit, PullRequestNumber = null };
         }
 
+        // Without GitHub there is nothing Assembly could merge with, so the founder does it.
         return isOnGitHub
             ? await FollowPullRequestAsync(name!, result, known, cancellationToken)
-            : await FollowBranchAsync(repository, result, known, cancellationToken);
+            : known with { State = DeliveryState.Open, Problem = null };
     }
 
-    /// <summary>Without GitHub there is nothing Assembly could merge with, so the founder does it.</summary>
-    private async Task<Delivery> FollowBranchAsync(
-        ProjectRepository repository,
-        ReviewedResult result,
+    /// <summary>Also finds a pull request whose number got lost because Assembly stopped just after opening it.</summary>
+    private async Task<Delivery> WithdrawAsync(
+        GitHubRepository repository,
         Delivery known,
         CancellationToken cancellationToken)
     {
-        var isMerged = await sourceCode.IsMergedAsync(repository, result.Commit, cancellationToken);
-        return known with { State = FindState(isMerged, result.Goal), Problem = null };
+        var pullRequest = known.PullRequestNumber is { } number
+            ? await gitHub.GetAsync(repository, number, cancellationToken)
+            : await gitHub.FindOpenAsync(repository, known.Branch, cancellationToken);
+        if (pullRequest?.Merged == true)
+        {
+            return known with { State = DeliveryState.Merged, Problem = null };
+        }
+
+        if (pullRequest?.State == "open")
+        {
+            await gitHub.CloseAsync(repository, pullRequest.Number, cancellationToken);
+        }
+
+        return known with { State = DeliveryState.Withdrawn, Problem = null };
     }
 
     private async Task<Delivery> FollowPullRequestAsync(
@@ -79,29 +116,44 @@ internal sealed class DeliverResult(
     {
         if (known.PullRequestNumber is not { } number)
         {
-            return result.Goal == DeliveryGoal.Withdraw
-                ? known with { State = DeliveryState.Withdrawn, Problem = null }
-                : await OpenAsync(repository, result, known, cancellationToken);
+            return await OpenAsync(repository, result, known, cancellationToken);
         }
 
         var pullRequest = await gitHub.GetAsync(repository, number, cancellationToken);
-        var isMerged = pullRequest.Merged == true;
-        if (!isMerged && result.Goal == DeliveryGoal.Withdraw && pullRequest.State == "open")
+        if (pullRequest.Merged == true)
         {
-            await gitHub.CloseAsync(repository, pullRequest.Number, cancellationToken);
+            return known with { State = DeliveryState.Merged, Problem = null };
         }
 
-        var problem = isMerged || result.Goal == DeliveryGoal.Withdraw ? null : FindProblem(pullRequest, result);
-        if (!isMerged && result.Goal == DeliveryGoal.Merge && problem is null)
+        if (FindProblem(pullRequest, result) is { } problem)
         {
-            await gitHub.MergeAsync(repository, pullRequest.Number, result.Commit, cancellationToken);
-            isMerged = true;
+            return known with { Problem = problem };
         }
 
-        return known with { State = FindState(isMerged, result.Goal), Problem = problem };
+        if (result.Goal != DeliveryGoal.Merge
+            || !HasSettled(pullRequest)
+            || !await IsStillWantedAsync(result, cancellationToken))
+        {
+            return known with { Problem = null };
+        }
+
+        await gitHub.MergeAsync(repository, number, result.Commit, cancellationToken);
+        return known with { State = DeliveryState.Merged, Problem = null };
     }
 
-    /// <summary>Merging waits for the next time, so that the checks of the repository get a chance to start.</summary>
+    /// <summary>GitHub calls a pull request clean as long as none of its checks has started.</summary>
+    private bool HasSettled(PullRequest pullRequest) =>
+        DateTimeOffset.UtcNow - pullRequest.UpdatedAt >= settings.Value.CheckInterval;
+
+    /// <summary>
+    /// Asked right before merging, because git and GitHub can take minutes. What the founder decides during the
+    /// one call that follows comes too late.
+    /// </summary>
+    private async Task<bool> IsStillWantedAsync(ReviewedResult result, CancellationToken cancellationToken) =>
+        await deliveries.FindAsync(result.OutcomeId, cancellationToken) is { } current
+        && current.Goal == result.Goal
+        && current.Commit == result.Commit;
+
     private async Task<Delivery> OpenAsync(
         GitHubRepository repository,
         ReviewedResult result,
@@ -115,18 +167,9 @@ internal sealed class DeliverResult(
         {
             PullRequestNumber = pullRequest.Number,
             PullRequestUrl = pullRequest.HtmlUrl,
+            State = DeliveryState.Open,
             Problem = null,
         };
-    }
-
-    private static DeliveryState FindState(bool isMerged, DeliveryGoal goal)
-    {
-        if (isMerged)
-        {
-            return DeliveryState.Merged;
-        }
-
-        return goal == DeliveryGoal.Withdraw ? DeliveryState.Withdrawn : DeliveryState.Open;
     }
 
     /// <summary>
@@ -149,6 +192,7 @@ internal sealed class DeliverResult(
             "dirty" => "The result conflicts with newer code in the repository.",
             _ when result.Goal != DeliveryGoal.Merge => null,
             "clean" or "has_hooks" => null,
+            "draft" => "Somebody made the pull request a draft on GitHub.",
             "behind" => "The branch has to be brought up to date with the repository before it can be merged.",
             "unstable" or "blocked" => "GitHub does not allow merging yet, or a check has not passed.",
             _ => "GitHub is still finding out whether this can be merged.",
