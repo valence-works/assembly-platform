@@ -67,6 +67,43 @@ public sealed class ProjectTests(PlatformFixture platform) : IClassFixture<Platf
         Assert.Equal(HttpStatusCode.NotFound, outcome.StatusCode);
     }
 
+    [Fact]
+    public async Task Another_team_can_take_over_a_project()
+    {
+        var organization = await CreateOrganizationAsync();
+        var team = Guid.NewGuid();
+        await PutAsync($"api/organizations/{organization}/teams/{team}", new { name = "Platform" });
+
+        var changed = await PutAsync(
+            $"api/organizations/{organization}/projects/{organization}/details", new { name = "Billing", teamId = team });
+
+        Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
+        var project = Assert.Single(await ListAsync<ProjectView>(organization, "projects"));
+        Assert.Equal(("Billing", team), (project.Name, project.TeamId));
+    }
+
+    [Fact]
+    public async Task What_belongs_to_another_organization_cannot_be_changed()
+    {
+        var organization = await CreateOrganizationAsync();
+        var other = await CreateOrganizationAsync();
+        var repository = Guid.NewGuid();
+        await PutAsync(
+            $"api/organizations/{other}/repositories/{repository}",
+            new { projectId = other, url = "https://github.com/harbor/billing" });
+        var root = $"api/organizations/{organization}";
+
+        HttpResponseMessage[] answers =
+        [
+            await PutAsync($"{root}/teams/{other}/name", new { name = "Mine" }),
+            await PutAsync($"{root}/projects/{other}/details", new { name = "Mine", teamId = organization }),
+            await PutAsync($"{root}/projects/{organization}/details", new { name = "Mine", teamId = other }),
+            await PutAsync($"{root}/repositories/{repository}/url", new { url = "https://github.com/mine/billing" }),
+        ];
+
+        Assert.All(answers, answer => Assert.Equal(HttpStatusCode.NotFound, answer.StatusCode));
+    }
+
     private async Task<Guid> CreateOrganizationAsync()
     {
         var id = Guid.NewGuid();

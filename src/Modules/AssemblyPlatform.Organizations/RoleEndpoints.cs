@@ -13,6 +13,8 @@ internal sealed record RoleResponse(Guid Id, string Name, string Instructions, G
 
 internal sealed record AddRoleRequest(string Name, string Instructions, Guid TeamId);
 
+internal sealed record ChangeRoleRequest(string Name, string Instructions);
+
 internal static class RoleEndpoints
 {
     public static void Map(IEndpointRouteBuilder endpoints)
@@ -20,6 +22,7 @@ internal static class RoleEndpoints
         var roles = endpoints.MapGroup("api/organizations/{organizationId:guid}/roles").WithTags("Organizations");
         roles.MapGet("", ListAsync).WithName("listRoles");
         roles.MapPut("{id:guid}", AddAsync).WithName("addRole");
+        roles.MapPut("{id:guid}/details", ChangeAsync).WithName("changeRole");
     }
 
     private static async Task<Ok<List<RoleResponse>>> ListAsync(
@@ -70,6 +73,29 @@ internal static class RoleEndpoints
             && stored.Instructions == instructions
             ? TypedResults.Ok(new RoleResponse(stored.Id, stored.Name, stored.Instructions, stored.TeamId))
             : TypedResults.Conflict();
+    }
+
+    /// <summary>Counts from the next session of each agent on.</summary>
+    private static async Task<Results<NoContent, NotFound, ValidationProblem>> ChangeAsync(
+        [AsParameters] MemberAddress address,
+        ChangeRoleRequest request,
+        [FromServices] OrganizationsDbContext database,
+        CancellationToken cancellationToken)
+    {
+        var name = request.Name.Trim();
+        var instructions = request.Instructions.Trim();
+        var errors = Validate(name, instructions);
+        if (errors.Count > 0)
+        {
+            return TypedResults.ValidationProblem(errors);
+        }
+
+        var changed = await database.Roles
+            .Where(role => role.Id == address.Id && role.OrganizationId == address.OrganizationId)
+            .ExecuteUpdateAsync(
+                role => role.SetProperty(r => r.Name, name).SetProperty(r => r.Instructions, instructions),
+                cancellationToken);
+        return changed == 1 ? TypedResults.NoContent() : TypedResults.NotFound();
     }
 
     private static Dictionary<string, string[]> Validate(string name, string instructions)

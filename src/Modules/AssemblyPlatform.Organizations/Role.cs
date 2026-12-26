@@ -9,6 +9,6 @@ internal sealed class Role
     public required Guid Id { get; init; }
     public required Guid OrganizationId { get; init; }
     public required Guid TeamId { get; init; }
-    public required string Name { get; init; }
-    public required string Instructions { get; init; }
+    public required string Name { get; set; }
+    public required string Instructions { get; set; }
 }

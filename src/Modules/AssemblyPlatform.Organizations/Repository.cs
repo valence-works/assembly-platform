@@ -8,7 +8,7 @@ internal sealed class Repository
     public required Guid Id { get; init; }
     public required Guid OrganizationId { get; init; }
     public required Guid ProjectId { get; init; }
-    public required string Url { get; init; }
+    public required string Url { get; set; }
 
     /// <summary>
     /// Only addresses that git reads as plain data. Some of its other forms run a command, and one with a

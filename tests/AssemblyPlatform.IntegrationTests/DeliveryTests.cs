@@ -52,6 +52,10 @@ public sealed class DeliveryTests(GitHubFixture platform) : IClassFixture<GitHub
         var held = await team.WaitForOutcomeAsync(outcome => outcome.Delivery?.Problem is not null);
         Assert.Equal("GitHub does not allow merging yet, or a check has not passed.", held.Delivery?.Problem);
         Assert.False(pull.IsMerged);
+        Assert.Null(held.NeedsYou);
+
+        pull.UpdatedAt = DateTimeOffset.UtcNow.AddHours(-2);
+        await team.WaitForOutcomeAsync(outcome => outcome.NeedsYou == "SolveDelivery");
 
         pull.MergeableState = "clean";
 

@@ -90,6 +90,25 @@ public sealed class TeamTests(PlatformFixture platform) : IClassFixture<Platform
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Fact]
+    public async Task A_role_can_be_described_better()
+    {
+        var organization = await CreateOrganizationAsync();
+        var role = await AddRoleAsync(organization);
+        var details = new { name = "Writer", instructions = "Write short sentences." };
+
+        var changed = await ChangeRoleAsync(organization, role, details);
+        var fromElsewhere = await ChangeRoleAsync(await CreateOrganizationAsync(), role, details);
+
+        Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, fromElsewhere.StatusCode);
+        var view = Assert.Single(await ListAsync<RoleView>(organization, "roles"));
+        Assert.Equal((details.name, details.instructions), (view.Name, view.Instructions));
+    }
+
+    private Task<HttpResponseMessage> ChangeRoleAsync(Guid organization, Guid role, object details) =>
+        client.PutAsJsonAsync($"api/organizations/{organization}/roles/{role}/details", details);
+
     private async Task<Guid> CreateOrganizationAsync()
     {
         var id = Guid.NewGuid();

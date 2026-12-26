@@ -32,6 +32,7 @@ public sealed class WorkFeature : IWebShellFeature
             .AddScoped<ISessionBriefings, SessionBriefings>()
             .AddScoped<IDeliveries, Deliveries>()
             .AddScoped<NextSteps>()
+            .AddScoped<OutcomeOverview>()
             .AddScoped<StuckWork>()
             .AddScoped<Interventions>()
             .AddScoped<ChangeSettings>()

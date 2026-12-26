@@ -158,6 +158,8 @@ internal sealed class SourceCode(IOptions<RepositorySettings> settings, GitHub g
         var access = gitHub.AllowGit(repository.Url);
         if (Directory.Exists(copy))
         {
+            // The repository may have moved since.
+            await Git.RunAsync(copy, ["remote", "set-url", "origin", repository.Url], cancellationToken);
             await Git.RunAsync(
                 copy,
                 ["fetch", "--quiet", "--prune", "origin", "+refs/heads/*:refs/heads/*"],

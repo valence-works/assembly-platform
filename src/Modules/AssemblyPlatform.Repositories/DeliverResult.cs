@@ -38,7 +38,7 @@ internal sealed class DeliverResult(
         }
         catch (RepositoryException exception)
         {
-            delivery = known with { Problem = exception.Message };
+            delivery = known with { Problem = exception.Message, MayPass = false };
         }
 
         if (delivery != known)
@@ -65,13 +65,13 @@ internal sealed class DeliverResult(
         {
             return isOnGitHub
                 ? await WithdrawAsync(name!, known, cancellationToken)
-                : known with { State = DeliveryState.Withdrawn, Problem = null };
+                : known with { State = DeliveryState.Withdrawn, Problem = null, MayPass = false };
         }
 
         var isNew = known.Commit != result.Commit;
         if ((isNew || !isOnGitHub) && await sourceCode.IsMergedAsync(repository, result.Commit, cancellationToken))
         {
-            return known with { Commit = result.Commit, State = DeliveryState.Merged, Problem = null };
+            return known with { Commit = result.Commit, State = DeliveryState.Merged, Problem = null, MayPass = false };
         }
 
         if (isNew)
@@ -83,7 +83,7 @@ internal sealed class DeliverResult(
         // Without GitHub there is nothing Assembly could merge with, so the founder does it.
         return isOnGitHub
             ? await FollowPullRequestAsync(name!, result, known, cancellationToken)
-            : known with { State = DeliveryState.Open, Problem = null };
+            : known with { State = DeliveryState.Open, Problem = null, MayPass = false };
     }
 
     /// <summary>Also finds a pull request whose number got lost because Assembly stopped just after opening it.</summary>
@@ -97,7 +97,7 @@ internal sealed class DeliverResult(
             : await gitHub.FindOpenAsync(repository, known.Branch, cancellationToken);
         if (pullRequest?.Merged == true)
         {
-            return known with { State = DeliveryState.Merged, Problem = null };
+            return known with { State = DeliveryState.Merged, Problem = null, MayPass = false };
         }
 
         if (pullRequest?.State == "open")
@@ -105,7 +105,7 @@ internal sealed class DeliverResult(
             await gitHub.CloseAsync(repository, pullRequest.Number, cancellationToken);
         }
 
-        return known with { State = DeliveryState.Withdrawn, Problem = null };
+        return known with { State = DeliveryState.Withdrawn, Problem = null, MayPass = false };
     }
 
     private async Task<Delivery> FollowPullRequestAsync(
@@ -122,24 +122,30 @@ internal sealed class DeliverResult(
         var pullRequest = await gitHub.GetAsync(repository, number, cancellationToken);
         if (pullRequest.Merged == true)
         {
-            return known with { State = DeliveryState.Merged, Problem = null };
+            return known with { State = DeliveryState.Merged, Problem = null, MayPass = false };
         }
 
         if (FindProblem(pullRequest, result) is { } problem)
         {
-            return known with { Problem = problem };
+            var mayPass = IsSettling(pullRequest)
+                && DateTimeOffset.UtcNow - pullRequest.UpdatedAt < settings.Value.CheckPatience;
+            return known with { Problem = problem, MayPass = mayPass };
         }
 
         if (result.Goal != DeliveryGoal.Merge
             || !HasSettled(pullRequest)
             || !await IsStillWantedAsync(result, cancellationToken))
         {
-            return known with { Problem = null };
+            return known with { Problem = null, MayPass = false };
         }
 
         await gitHub.MergeAsync(repository, number, result.Commit, cancellationToken);
-        return known with { State = DeliveryState.Merged, Problem = null };
+        return known with { State = DeliveryState.Merged, Problem = null, MayPass = false };
     }
+
+    /// <summary>GitHub does not tell a check that failed from one that still runs.</summary>
+    private static bool IsSettling(PullRequest pullRequest) =>
+        pullRequest is { State: "open", MergeableState: not ("dirty" or "draft" or "behind") };
 
     /// <summary>GitHub calls a pull request clean as long as none of its checks has started.</summary>
     private bool HasSettled(PullRequest pullRequest) =>
@@ -169,6 +175,7 @@ internal sealed class DeliverResult(
             PullRequestUrl = pullRequest.HtmlUrl,
             State = DeliveryState.Open,
             Problem = null,
+            MayPass = false,
         };
     }
 

@@ -45,13 +45,15 @@ public enum DeliveryGoal
 /// <param name="PullRequestUrl">Where the founder sees it.</param>
 /// <param name="State">Whether it is merged.</param>
 /// <param name="Problem">What keeps it from going on, for the founder to read. Null when nothing does.</param>
+/// <param name="MayPass">Whether the problem may go away by itself, such as a check that still runs.</param>
 public sealed record Delivery(
     string Branch,
     string? Commit,
     int? PullRequestNumber,
     string? PullRequestUrl,
     DeliveryState State,
-    string? Problem);
+    string? Problem,
+    bool MayPass = false);
 
 /// <summary>Stored by name, so renaming one needs a migration.</summary>
 public enum DeliveryState

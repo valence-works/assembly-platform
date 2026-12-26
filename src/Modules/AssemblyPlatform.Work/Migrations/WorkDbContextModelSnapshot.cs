@@ -356,6 +356,10 @@ namespace AssemblyPlatform.Work.Migrations
                                 .HasColumnType("character varying(40)")
                                 .HasColumnName("delivery_commit");
 
+                            b1.Property<bool>("MayPass")
+                                .HasColumnType("boolean")
+                                .HasColumnName("delivery_may_pass");
+
                             b1.Property<string>("Problem")
                                 .HasMaxLength(1000)
                                 .HasColumnType("character varying(1000)")

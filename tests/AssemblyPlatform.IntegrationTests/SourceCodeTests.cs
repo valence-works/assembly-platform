@@ -57,6 +57,19 @@ public sealed class SourceCodeTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_repository_can_move()
+    {
+        await CopyAsync("earlier");
+        Directory.Move(Origin, $"{Origin}-moved");
+        repository = repository with { Url = new Uri($"{Origin}-moved").AbsoluteUri };
+        var newest = await TestGit.CommitAsync($"{Origin}-moved", "second");
+
+        var workspace = await CopyAsync("later");
+
+        Assert.Equal(newest, await TestGit.RunAsync(workspace, "rev-parse", "HEAD"));
+    }
+
+    [Fact]
     public async Task A_branch_can_make_way_for_a_folder_of_the_same_name()
     {
         await TestGit.RunAsync(Origin, "branch", "feature");

@@ -73,20 +73,19 @@ internal sealed class NextSteps(
 
     private async Task<NextStepsAnswer> FindTaskStepsAsync(Outcome outcome, CancellationToken cancellationToken)
     {
-        var tasks = await ListTasksAsync(outcome.Id, cancellationToken);
+        var tasks = await database.ListProgressAsync([outcome.Id], cancellationToken);
         var unassigned = tasks.Count(task => task.AgentId is null);
         var assigning = unassigned > 0
             ? await FindLeadStepAsync(outcome, SessionPurpose.Assign, unassigned, cancellationToken)
             : new NextStepsAnswer([], null);
 
-        // One task at a time, because each builds on the code of the one before.
-        var current = tasks.Find(task => task.State != SubmissionState.Approved);
+        var current = TaskProgress.FindCurrent(tasks);
         if (current is not { AgentId: { } builder })
         {
             return assigning;
         }
 
-        var doing = current.State == SubmissionState.InReview
+        var doing = current.Newest == SubmissionState.InReview
             ? await FindReviewStepAsync(outcome, current, cancellationToken)
             : new NextStepsAnswer(
                 [new NextStep(builder, SessionPurpose.Build, current.Id, current.Versions + 1)], null);
@@ -128,27 +127,4 @@ internal sealed class NextSteps(
             new Obstacle(
                 ObstacleKind.NoReviewer, task.Id, $"No other agent of this team may review \"{task.Title}\"."));
     }
-
-    private Task<List<TaskProgress>> ListTasksAsync(Guid outcomeId, CancellationToken cancellationToken) =>
-        database.Tasks
-            .Where(task => task.OutcomeId == outcomeId)
-            .OrderBy(task => task.Position)
-            .Select(task => new TaskProgress(
-                task.Id,
-                task.Title,
-                database.Assignments
-                    .Where(assignment => assignment.TaskId == task.Id
-                        && assignment.State != AssignmentState.Withdrawn)
-                    .Select(assignment => (Guid?)assignment.AgentId)
-                    .SingleOrDefault(),
-                database.Submissions.Count(submission => submission.TaskId == task.Id),
-                database.Submissions
-                    .Where(submission => submission.TaskId == task.Id)
-                    .OrderByDescending(submission => submission.Number)
-                    .Select(submission => (SubmissionState?)submission.State)
-                    .FirstOrDefault()))
-            .ToListAsync(cancellationToken);
-
-    /// <summary>A task, who has it, and how its newest version is doing.</summary>
-    private sealed record TaskProgress(Guid Id, string Title, Guid? AgentId, int Versions, SubmissionState? State);
 }
