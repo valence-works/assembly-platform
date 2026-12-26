@@ -132,6 +132,32 @@ public sealed class BriefingTests(PlatformFixture platform) : IClassFixture<Plat
     }
 
     [Fact]
+    public async Task A_lead_hears_who_had_a_task_before()
+    {
+        var team = await TestTeam.CreateLedAsync(platform, new { startOfWork = "RightAway" }, "Plan", "Assign");
+        var (_, builder) = await team.AddAgentAsync("Submit");
+        var planning = await team.WaitForSessionAsync("Plan");
+        await team.ActAsync(planning, (agent, request) => agent.PlanAsync(request, new(TwoTasks), default));
+        await team.EndSessionAsync(planning);
+        var task = (await team.ListTasksAsync())[0].Id;
+        var assigning = await team.WaitForSessionAsync("Assign");
+        await team.ActAsync(assigning, (agent, request) => agent.AssignAsync(request, task, builder, default));
+        await team.EndSessionAsync(assigning);
+
+        (await team.InterveneAsync("ReplaceAgent", task)).EnsureSuccessStatusCode();
+
+        var briefing = await FindAsync(team, await team.WaitForSessionAsync("Assign", number: 2));
+        Assert.Equal([builder], briefing.Tasks[0].HadItBefore);
+        Assert.Empty(briefing.Tasks[1].HadItBefore);
+        var instructions = Instructions.Write(
+            briefing,
+            new("Ada", "Lead", "Plan well.", null),
+            [new(builder, "Theo", Guid.NewGuid(), "Builder")],
+            new Dictionary<string, ProjectRepository>());
+        Assert.Contains($"Had it before: Theo (agent {builder})", instructions, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task An_agent_that_starts_again_still_hears_its_open_question()
     {
         var team = await TestTeam.CreateLedAsync(platform, rules: null, "Plan", "AskFounder");

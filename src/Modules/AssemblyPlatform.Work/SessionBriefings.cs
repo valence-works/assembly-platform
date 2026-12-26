@@ -88,6 +88,11 @@ internal sealed class SessionBriefings(WorkDbContext database) : ISessionBriefin
              task.Cap,
              database.Sessions.Where(session => session.TaskId == task.Id).Sum(session => session.Spent),
              assignment == null ? null : assignment.AgentId,
+             database.Assignments
+                 .Where(a => a.TaskId == task.Id && a.State == AssignmentState.Withdrawn)
+                 .Select(a => a.AgentId)
+                 .Distinct()
+                 .ToList(),
              assignment != null && assignment.State == AssignmentState.Accepted,
              database.Submissions
                  .Where(submission => submission.TaskId == task.Id)

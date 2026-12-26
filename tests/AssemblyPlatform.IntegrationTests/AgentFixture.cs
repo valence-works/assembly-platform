@@ -56,7 +56,7 @@ public sealed class AgentFixture : PlatformFixture
         }
     }
 
-    private static int FindFreePort()
+    internal static int FindFreePort()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();

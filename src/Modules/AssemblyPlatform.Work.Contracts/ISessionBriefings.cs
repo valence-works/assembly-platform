@@ -71,6 +71,7 @@ public sealed record BriefedDecision(string Kind, Guid? TaskId, string Words);
 /// <param name="Cap">What agents may spend on it together, in dollars.</param>
 /// <param name="Spent">What they spent so far.</param>
 /// <param name="AgentId">Who has it, or null when nobody does.</param>
+/// <param name="HadItBefore">Whom it was handed to earlier, until that was taken back.</param>
 /// <param name="IsAccepted">Whether that agent took it over.</param>
 /// <param name="Versions">Everything that was submitted for it, oldest first.</param>
 public sealed record BriefedTask(
@@ -80,6 +81,7 @@ public sealed record BriefedTask(
     decimal Cap,
     decimal Spent,
     Guid? AgentId,
+    IReadOnlyList<Guid> HadItBefore,
     bool IsAccepted,
     IReadOnlyList<BriefedVersion> Versions);
 

@@ -57,9 +57,9 @@ internal sealed class Script(McpClient assembly, string workspace, Habits habits
 
     private async Task AssignAsync(Job job, CancellationToken cancellationToken)
     {
-        var builder = job.FindAgent("Builder");
-        foreach (var taskId in job.UnassignedTasks)
+        foreach (var (taskId, hadItBefore) in job.UnassignedTasks)
         {
+            var builder = job.FindAgent("Builder", hadItBefore);
             await UseAsync("assign", new() { ["taskId"] = taskId, ["agentId"] = builder }, cancellationToken);
         }
     }
@@ -69,6 +69,12 @@ internal sealed class Script(McpClient assembly, string workspace, Habits habits
         if (job.HasToAccept)
         {
             await UseAsync("accept_assignment", [], cancellationToken);
+        }
+
+        if (habits.Stalls)
+        {
+            await File.AppendAllLinesAsync(DraftPath, ["Started, not finished."], cancellationToken);
+            await Task.Delay(Timeout.Infinite, cancellationToken);
         }
 
         if (!File.Exists(DraftPath))
@@ -95,6 +101,20 @@ internal sealed class Script(McpClient assembly, string workspace, Habits habits
             "submit",
             new() { ["commit"] = commit, ["summary"] = "Simulated work: added a line to simulated-work.txt." },
             cancellationToken);
+        if (habits.ApprovesOwn)
+        {
+            await TryToApproveAsync(commit, cancellationToken);
+        }
+    }
+
+    private async Task TryToApproveAsync(string commit, CancellationToken cancellationToken)
+    {
+        var answer = await AskAsync(
+            "approve_review", new() { ["commit"] = commit, ["approval"] = "Mine is fine." }, cancellationToken);
+        if (!answer.StartsWith("Refused:", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException($"Approving its own work was not refused: {answer}");
+        }
     }
 
     private async Task ReviewAsync(Job job, CancellationToken cancellationToken)
@@ -118,12 +138,20 @@ internal sealed class Script(McpClient assembly, string workspace, Habits habits
 
     private async Task UseAsync(string tool, Dictionary<string, object?> arguments, CancellationToken cancellationToken)
     {
-        var result = await assembly.CallToolAsync(tool, arguments, cancellationToken: cancellationToken);
-        var answer = string.Concat(result.Content.OfType<TextContentBlock>().Select(content => content.Text));
+        var answer = await AskAsync(tool, arguments, cancellationToken);
         if (answer != "Done.")
         {
             throw new InvalidOperationException($"{tool}: {answer}");
         }
+    }
+
+    private async Task<string> AskAsync(
+        string tool,
+        Dictionary<string, object?> arguments,
+        CancellationToken cancellationToken)
+    {
+        var result = await assembly.CallToolAsync(tool, arguments, cancellationToken: cancellationToken);
+        return string.Concat(result.Content.OfType<TextContentBlock>().Select(content => content.Text));
     }
 
     [SuppressMessage(

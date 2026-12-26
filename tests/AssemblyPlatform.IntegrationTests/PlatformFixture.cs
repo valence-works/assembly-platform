@@ -41,17 +41,7 @@ public class PlatformFixture : WebApplicationFactory<PlatformShell>, IAsyncLifet
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>Forgets what a developer's environment says about agents and GitHub, for the reason below.</summary>
-    static PlatformFixture()
-    {
-        foreach (var name in Environment.GetEnvironmentVariables().Keys.Cast<string>()
-            .Where(name => name.StartsWith("Agents__", StringComparison.OrdinalIgnoreCase)
-                || name.StartsWith("GitHub__", StringComparison.OrdinalIgnoreCase)
-                || name.StartsWith("SignIn__", StringComparison.OrdinalIgnoreCase)))
-        {
-            Environment.SetEnvironmentVariable(name, null);
-        }
-    }
+    static PlatformFixture() => DeveloperSettings.Forget();
 
     /// <summary>A client that is signed in.</summary>
     public HttpClient CreateFounder()

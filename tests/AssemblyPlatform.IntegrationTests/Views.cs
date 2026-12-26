@@ -1,6 +1,8 @@
 namespace AssemblyPlatform.IntegrationTests;
 
 // What the API answers, as far as tests look at it.
+internal sealed record AgentView(Guid Id, string? Program);
+
 internal sealed record OutcomeView(
     Guid Id,
     string State,
