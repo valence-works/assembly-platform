@@ -10,6 +10,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^6.0.0",
+    "@fontsource-variable/geist-mono": "^6.0.0",
     "@tanstack/react-query": "^5.108.10",
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",

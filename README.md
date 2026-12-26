@@ -4,8 +4,8 @@ Run an organization with people and AI agents. State an outcome in your own word
 agents plans it, builds it and reviews it, coming to you only for decisions that are yours.
 
 **Early development.** Agents of any vendor plan, build and review an outcome by themselves, in their own copy
-of your code, and Assembly opens the pull request. So far you follow them through the API, because the screens are
-not there yet.
+of your code, and Assembly opens the pull request. So far they have only done so in tests, with a scripted agent
+instead of a model.
 
 ## Run it
 
@@ -45,7 +45,7 @@ Open `http://localhost:5080` and paste it once. Elsewhere than on your own machi
 | `src/AssemblyPlatform.Data` | The shared connection, transaction and queue |
 | `src/Modules` | One project per module, plus a `Contracts` project for what others may call |
 | `tools` | An agent that follows a script, for tests and for trying Assembly |
-| `src/web` | The React front end |
+| `src/web/src` | The React front end: `chat`, `outcomes`, `organization`, the `frame` around them, `ui` parts and the `api` client |
 | `docs/agents.md` | How to set up agents |
 | `docs/github.md` | How to connect GitHub, and who merges |
 | `docs/decisions` | Why things are the way they are |

@@ -1,0 +1,90 @@
+.chat {
+  display: flex;
+  flex-direction: column;
+  max-width: 864px;
+  min-height: 100vh;
+  margin: 0 auto;
+}
+
+.messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 28px;
+  padding: 36px 0;
+}
+
+.mine {
+  align-self: flex-end;
+  max-width: 76%;
+  padding: 13px 19px;
+  border-radius: 20px 20px 6px;
+  color: #fff;
+  background: var(--ink);
+}
+
+.theirs {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 660px;
+}
+
+.theirs > p {
+  font-size: 16.5px;
+}
+
+.composer {
+  position: sticky;
+  bottom: 20px;
+  padding: 16px 16px 14px 20px;
+  border: 1px solid #c9ced8;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 10px 34px -14px #10131a26;
+}
+
+.composer:focus-within {
+  border-color: var(--blue);
+}
+
+.composer textarea {
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font-size: 16px;
+  resize: none;
+}
+
+.composer textarea:focus-visible {
+  outline: 0;
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 0;
+  padding: 0 0 0 28px;
+}
+
+.plan li::marker {
+  color: var(--soft);
+  font-weight: 550;
+}
+
+.plan-cost {
+  padding-top: 16px;
+  border-top: 1px solid #dfe2e9;
+}
+
+@media (max-width: 940px) {
+  .chat {
+    min-height: 0;
+  }
+
+  .mine {
+    max-width: 90%;
+  }
+}

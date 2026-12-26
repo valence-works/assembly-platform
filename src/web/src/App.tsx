@@ -1,16 +1,17 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { createOrganization, listOrganizations, SignedOutError } from "./api/client";
+import { useQuery } from "@tanstack/react-query";
+import { SignedOutError } from "./api/client";
+import { listOrganizations, type Organization } from "./api/organization";
 import { organizationsKey } from "./api/queryClient";
-import { OrganizationPicker } from "./OrganizationPicker";
-import { Outcomes } from "./Outcomes";
+import { Frame } from "./frame/Frame";
+import { NewOrganizationPage } from "./organization/NewOrganizationPage";
+import { linkTo, useRoute } from "./route";
 import { SignIn } from "./SignIn";
-import { SubmitForm } from "./SubmitForm";
+import { ErrorNote } from "./ui/parts";
+import { useLoadedWorkspace, WorkspaceContext } from "./workspace";
 
 export function App() {
-  const queryClient = useQueryClient();
-  const [selectedId, setSelectedId] = useState<string>();
-  const { data: organizations = [], error } = useQuery({
+  const [organizationId] = useRoute();
+  const { data: organizations, error } = useQuery({
     queryKey: organizationsKey,
     queryFn: listOrganizations,
   });
@@ -18,32 +19,54 @@ export function App() {
     return <SignIn />;
   }
 
-  const selected = organizations.find(({ id }) => id === selectedId) ?? organizations[0];
+  if (!organizations) {
+    return (
+      <main className="page">
+        <ErrorNote error={error} />
+      </main>
+    );
+  }
 
-  const create = async (id: string, name: string) => {
-    await createOrganization(id, name);
-    await queryClient.invalidateQueries({ queryKey: organizationsKey });
-    setSelectedId(id);
-  };
+  const organization = organizations.find(({ id }) => id === organizationId);
+  if (organization) {
+    return <InOrganization key={organization.id} organization={organization} />;
+  }
 
+  return organizationId === "new" || organizations.length === 0 ? (
+    <NewOrganizationPage />
+  ) : (
+    <OrganizationsPage organizations={organizations} />
+  );
+}
+
+function InOrganization({ organization }: { organization: Organization }) {
+  const { data: workspace, error } = useLoadedWorkspace(organization);
+
+  return workspace ? (
+    <WorkspaceContext value={workspace}>
+      <Frame />
+    </WorkspaceContext>
+  ) : (
+    <main className="page">
+      <ErrorNote error={error} />
+    </main>
+  );
+}
+
+function OrganizationsPage({ organizations }: { organizations: Organization[] }) {
   return (
-    <main>
-      <h1>Assembly</h1>
-      {error && <p role="alert">Your organizations could not be loaded.</p>}
-      <OrganizationPicker
-        organizations={organizations}
-        selectedId={selected?.id}
-        onSelect={setSelectedId}
-      />
-      {selected && <Outcomes key={selected.id} organization={selected} />}
-      <SubmitForm
-        label="New organization"
-        button="Create"
-        onSubmit={create}
-        renderInput={(value, onChange) => (
-          <input value={value} onChange={(event) => onChange(event.target.value)} />
-        )}
-      />
+    <main className="page alone">
+      <h1>Your organizations</h1>
+      <div className="rows">
+        {organizations.map(({ id, name }) => (
+          <a key={id} href={linkTo(id)}>
+            <h3>{name}</h3>
+          </a>
+        ))}
+        <a className="button" href={linkTo("new")}>
+          Add an organization
+        </a>
+      </div>
     </main>
   );
 }
