@@ -18,6 +18,7 @@ public sealed class SignInFeature : IWebShellFeature
 {
     public void ConfigureServices(IServiceCollection services)
     {
+        services.AddSingleton<FounderKey>();
         services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(cookie =>
         {
             cookie.Cookie.Name = "assembly";
@@ -26,6 +27,15 @@ public sealed class SignInFeature : IWebShellFeature
             cookie.Events.OnRedirectToLogin = context =>
             {
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return Task.CompletedTask;
+            };
+            cookie.Events.OnValidatePrincipal = context =>
+            {
+                if (!context.HttpContext.RequestServices.GetRequiredService<FounderKey>().SignedIn(context.Principal))
+                {
+                    context.RejectPrincipal();
+                }
+
                 return Task.CompletedTask;
             };
         });

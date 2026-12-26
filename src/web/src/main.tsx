@@ -1,7 +1,7 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { SignedOutError } from "./api/client";
+import { createQueryClient } from "./api/queryClient";
 import { App } from "./App";
 import "./styles.css";
 
@@ -10,15 +10,9 @@ if (!root) {
   throw new Error("The page has no #root element.");
 }
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: { retry: (failures, error) => failures < 3 && !(error instanceof SignedOutError) },
-  },
-});
-
 createRoot(root).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={createQueryClient()}>
       <App />
     </QueryClientProvider>
   </StrictMode>,

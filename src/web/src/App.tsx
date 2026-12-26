@@ -1,12 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { createOrganization, listOrganizations, SignedOutError } from "./api/client";
+import { organizationsKey } from "./api/queryClient";
 import { OrganizationPicker } from "./OrganizationPicker";
 import { Outcomes } from "./Outcomes";
 import { SignIn } from "./SignIn";
 import { SubmitForm } from "./SubmitForm";
-
-const organizationsKey = ["organizations"];
 
 export function App() {
   const queryClient = useQueryClient();

@@ -1,5 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using AssemblyPlatform.Host;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AssemblyPlatform.IntegrationTests;
 
@@ -34,6 +38,33 @@ public sealed class SignInTests(PlatformFixture platform) : IClassFixture<Platfo
 
         Assert.Equal(HttpStatusCode.Redirect, answer.StatusCode);
         Assert.Equal(expected, (await client.GetAsync("api/organizations")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Only_signing_in_and_agents_do_without_the_founder()
+    {
+        await using var scope = await platform.Services.GetRequiredService<PlatformShell>().BeginScopeAsync(default);
+
+        var open = platform.Services.GetServices<EndpointDataSource>()
+            .SelectMany(source => source.Endpoints)
+            .OfType<RouteEndpoint>()
+            .Where(endpoint => endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)
+            .Select(endpoint => endpoint.RoutePattern.RawText!.Trim('/'))
+            .Distinct();
+
+        Assert.Equal(["agents/mcp", "sign-in"], open.Order());
+    }
+
+    [Fact]
+    public async Task A_new_key_ends_every_sign_in()
+    {
+        using var before = platform.CreateFounder();
+        using var restarted = platform.WithWebHostBuilder(host => host.UseSetting("SignIn:Key", "another-key"));
+        using var after = restarted.CreateClient();
+        after.DefaultRequestHeaders.Add("Cookie", before.DefaultRequestHeaders.GetValues("Cookie"));
+
+        Assert.Equal(HttpStatusCode.OK, (await before.GetAsync("api/organizations")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await after.GetAsync("api/organizations")).StatusCode);
     }
 
     [Fact]
