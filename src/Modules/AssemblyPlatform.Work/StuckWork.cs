@@ -48,7 +48,7 @@ internal sealed class StuckWork(
         }
 
         return (null, new Obstacle(
-            ObstacleKind.AgentStuck,
+            step.Purpose == SessionPurpose.Review ? ObstacleKind.ReviewerStuck : ObstacleKind.AgentStuck,
             step.TaskId,
             $"An agent stopped {MaximumAttempts} times without finishing its work."));
     }

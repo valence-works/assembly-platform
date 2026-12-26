@@ -11,20 +11,26 @@ internal sealed class AgentSessions(
     WorkQueue queue,
     NextSteps nextSteps) : IAgentSessions
 {
+    /// <summary>Counts what a session cost also when it ended before this report arrived.</summary>
     public Task<bool> ReportAsync(Guid sessionId, SessionReport report, CancellationToken cancellationToken) =>
         ChangeAsync(
             sessionId,
             async (session, outcome) =>
             {
                 session.Report(report.Spent, report.WasActive);
+                if (session.State != SessionState.Active
+                    || await database.IsPausedAsync(outcome.OrganizationId, cancellationToken))
+                {
+                    return false;
+                }
+
                 if (!await HasReachedCapAsync(session, outcome, cancellationToken))
                 {
                     return true;
                 }
 
                 // Not a failure: whether the work goes on depends on the cap, not on this agent.
-                session.End(SessionState.Finished, "Reached the spending cap.");
-                await queue.EnqueueAsync(AdvanceOutcome.StepKind, outcome.Id, cancellationToken);
+                await EndAsync(session, SessionState.Finished, "Reached the spending cap.", cancellationToken);
                 return false;
             },
             cancellationToken);
@@ -34,16 +40,28 @@ internal sealed class AgentSessions(
             sessionId,
             async (session, outcome) =>
             {
-                var next = await nextSteps.FindAsync(outcome, cancellationToken);
-                var isLeftUndone = next.Steps.Any(session.IsFor)
-                    && !await HasAskedAsync(session, cancellationToken);
-                session.End(isLeftUndone ? SessionState.Failed : SessionState.Finished, Shorten(problem));
-                await queue.EnqueueAsync(AdvanceOutcome.StepKind, outcome.Id, cancellationToken);
+                if (session.State == SessionState.Active)
+                {
+                    var state = await IsLeftUndoneAsync(session, outcome, cancellationToken)
+                        ? SessionState.Failed
+                        : SessionState.Finished;
+                    await EndAsync(session, state, Shorten(problem), cancellationToken);
+                }
+
                 return true;
             },
             cancellationToken);
 
-    /// <summary>Returns false without changing anything when the session already ended.</summary>
+    private Task EndAsync(
+        Session session,
+        SessionState state,
+        string? problem,
+        CancellationToken cancellationToken)
+    {
+        session.End(state, problem);
+        return queue.EnqueueAsync(AdvanceOutcome.StepKind, session.OutcomeId, cancellationToken);
+    }
+
     private async Task<bool> ChangeAsync(
         Guid sessionId,
         Func<Session, Outcome, Task<bool>> change,
@@ -58,17 +76,33 @@ internal sealed class AgentSessions(
             async () =>
             {
                 var session = await database.Sessions.SingleAsync(s => s.Id == sessionId, cancellationToken);
-                if (session.State != SessionState.Active)
-                {
-                    return false;
-                }
-
                 var outcome = await database.Outcomes.SingleAsync(o => o.Id == outcomeId, cancellationToken);
                 var result = await change(session, outcome);
                 await database.SaveChangesAsync(cancellationToken);
                 return result;
             },
             cancellationToken);
+    }
+
+    private async Task<bool> IsLeftUndoneAsync(
+        Session session,
+        Outcome outcome,
+        CancellationToken cancellationToken)
+    {
+        if (await HasAskedAsync(session, cancellationToken))
+        {
+            return false;
+        }
+
+        if (session.Purpose == SessionPurpose.RaiseCap)
+        {
+            var task = await database.Tasks.SingleOrDefaultAsync(
+                t => t.OutcomeId == outcome.Id && t.Position == session.Round, cancellationToken);
+            return task is not null && await SumSpentAsync(outcome, task.Id, cancellationToken) >= task.Cap;
+        }
+
+        var next = await nextSteps.FindAsync(outcome, cancellationToken);
+        return next.Steps.Any(session.IsFor);
     }
 
     /// <summary>Every session about the same task counts, so replacing an agent does not give it a fresh cap.</summary>
@@ -83,11 +117,14 @@ internal sealed class AgentSessions(
                 .Where(task => task.Id == session.TaskId)
                 .Select(task => task.Cap)
                 .SingleAsync(cancellationToken);
-        var others = await database.Sessions
-            .Where(other => other.OutcomeId == outcome.Id && other.TaskId == session.TaskId && other.Id != session.Id)
-            .SumAsync(other => other.Spent, cancellationToken);
-        return others + session.Spent >= cap;
+        await database.SaveChangesAsync(cancellationToken);
+        return await SumSpentAsync(outcome, session.TaskId, cancellationToken) >= cap;
     }
+
+    private Task<decimal> SumSpentAsync(Outcome outcome, Guid? taskId, CancellationToken cancellationToken) =>
+        database.Sessions
+            .Where(session => session.OutcomeId == outcome.Id && session.TaskId == taskId)
+            .SumAsync(session => session.Spent, cancellationToken);
 
     /// <summary>The founder may have answered before the agent stopped, and the next session gets the answer.</summary>
     private Task<bool> HasAskedAsync(Session session, CancellationToken cancellationToken) =>

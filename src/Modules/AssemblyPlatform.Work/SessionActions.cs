@@ -121,10 +121,20 @@ internal sealed class SessionActions(
                 await transaction.LockAsync(session.OutcomeId, cancellationToken);
                 session = await FindAsync(request.SessionId, cancellationToken);
                 return session!.State == SessionState.Active
+                    && !await IsPausedAsync(session.OutcomeId, cancellationToken)
                     ? await action(new AgentRequest(request.Id, session.AgentId), session)
                     : new ActionAnswer("This session has ended. Stop working.");
             },
             cancellationToken);
+
+    private async Task<bool> IsPausedAsync(Guid outcomeId, CancellationToken cancellationToken)
+    {
+        var organizationId = await database.Outcomes
+            .Where(outcome => outcome.Id == outcomeId)
+            .Select(outcome => outcome.OrganizationId)
+            .SingleAsync(cancellationToken);
+        return await database.IsPausedAsync(organizationId, cancellationToken);
+    }
 
     private Task<Session?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         database.Sessions.AsNoTracking().SingleOrDefaultAsync(session => session.Id == id, cancellationToken);

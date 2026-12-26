@@ -13,4 +13,7 @@ internal enum ObstacleKind
     NoReviewer,
     CapReached,
     AgentStuck,
+
+    /// <summary>Replacing the builder does not help here.</summary>
+    ReviewerStuck,
 }

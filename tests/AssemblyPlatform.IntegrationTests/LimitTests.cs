@@ -54,6 +54,21 @@ public sealed class LimitTests(PlatformFixture platform) : IClassFixture<Platfor
     }
 
     [Fact]
+    public async Task The_founder_decides_when_the_lead_does_not_raise_the_cap()
+    {
+        var (team, building) = await StartBuildingAsync(
+            new { startOfWork = "RightAway", spendingCap = 2, leadMayRaiseCapTo = 3 });
+        await team.ReportAsync(building, 2);
+
+        await team.EndSessionAsync(await team.WaitForSessionAsync("RaiseCap"));
+        await team.EndSessionAsync(await team.WaitForSessionAsync("RaiseCap", number: 2));
+        await team.WaitForWorkerAsync();
+
+        Assert.Equal("CapReached", (await team.GetOutcomeAsync()).Obstacle?.Kind);
+        Assert.DoesNotContain(await team.ListSessionsAsync(), session => session.State == "Active");
+    }
+
+    [Fact]
     public async Task A_replaced_agent_can_do_nothing_and_another_goes_on()
     {
         var (team, building) = await StartBuildingAsync(new { startOfWork = "RightAway" });
@@ -63,6 +78,7 @@ public sealed class LimitTests(PlatformFixture platform) : IClassFixture<Platfor
 
         Assert.Equal("This session has ended. Stop working.", (await SubmitAsync(team, building)).Refusal);
         Assert.False(await team.ReportAsync(building, 1));
+        Assert.Equal(1, Assert.Single(await team.ListTasksAsync()).Spent);
         await AssignAsync(team, building.TaskId!.Value, successor, number: 2);
         var next = await team.WaitForSessionAsync("Build", number: 2);
         Assert.Equal(successor, next.AgentId);
@@ -106,6 +122,7 @@ public sealed class LimitTests(PlatformFixture platform) : IClassFixture<Platfor
         var (team, building) = await StartBuildingAsync(new { startOfWork = "RightAway" });
 
         await team.PauseAsync(true);
+        Assert.False((await SubmitAsync(team, building)).Accepted);
         await team.WaitForWorkerAsync();
         Assert.False(await team.ReportAsync(building, 1));
         Assert.DoesNotContain(await team.ListSessionsAsync(), session => session.State == "Active");

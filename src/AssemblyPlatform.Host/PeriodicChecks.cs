@@ -2,7 +2,7 @@ using AssemblyPlatform.Data;
 
 namespace AssemblyPlatform.Host;
 
-/// <summary>Runs every module's periodic checks. One that fails is tried again next time.</summary>
+/// <summary>Runs every module's periodic checks. When one fails, all are tried again next time.</summary>
 internal sealed partial class PeriodicChecks(PlatformShell shell, ILogger<PeriodicChecks> logger) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(15);
@@ -12,7 +12,14 @@ internal sealed partial class PeriodicChecks(PlatformShell shell, ILogger<Period
         using var timer = new PeriodicTimer(Interval);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            await RunAllAsync(stoppingToken);
+            try
+            {
+                await RunAllAsync(stoppingToken);
+            }
+            catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+            {
+                LogChecksFailed(exception);
+            }
         }
     }
 
@@ -21,17 +28,10 @@ internal sealed partial class PeriodicChecks(PlatformShell shell, ILogger<Period
         await using var scope = await shell.BeginScopeAsync(cancellationToken);
         foreach (var check in scope.ServiceProvider.GetServices<IPeriodicCheck>())
         {
-            try
-            {
-                await check.RunAsync(cancellationToken);
-            }
-            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
-            {
-                LogCheckFailed(exception, check.GetType().Name);
-            }
+            await check.RunAsync(cancellationToken);
         }
     }
 
-    [LoggerMessage(LogLevel.Error, "The check {Check} failed. Trying again shortly.")]
-    private partial void LogCheckFailed(Exception exception, string check);
+    [LoggerMessage(LogLevel.Error, "A periodic check failed. Trying again shortly.")]
+    private partial void LogChecksFailed(Exception exception);
 }
