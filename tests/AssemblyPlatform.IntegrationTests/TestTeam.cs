@@ -21,7 +21,7 @@ internal sealed class TestTeam
     private TestTeam(PlatformFixture platform)
     {
         this.platform = platform;
-        client = platform.CreateClient();
+        client = platform.CreateFounder();
     }
 
     public Guid Organization { get; private init; } = Guid.NewGuid();

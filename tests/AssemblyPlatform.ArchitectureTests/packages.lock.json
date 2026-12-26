@@ -473,6 +473,7 @@
           "AssemblyPlatform.Data": "[1.0.0, )",
           "AssemblyPlatform.Organizations": "[1.0.0, )",
           "AssemblyPlatform.Repositories": "[1.0.0, )",
+          "AssemblyPlatform.SignIn": "[1.0.0, )",
           "AssemblyPlatform.Work": "[1.0.0, )",
           "CShells.AspNetCore": "[0.0.36, )",
           "Microsoft.AspNetCore.OpenApi": "[10.0.16, )"
@@ -503,6 +504,12 @@
         "type": "Project",
         "dependencies": {
           "AssemblyPlatform.Organizations.Contracts": "[1.0.0, )"
+        }
+      },
+      "assemblyplatform.signin": {
+        "type": "Project",
+        "dependencies": {
+          "CShells.AspNetCore.Abstractions": "[0.0.36, )"
         }
       },
       "assemblyplatform.work": {

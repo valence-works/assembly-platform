@@ -6,7 +6,7 @@ namespace AssemblyPlatform.IntegrationTests;
 /// <summary>An organization has several projects, and one team may work on more than one of them.</summary>
 public sealed class ProjectTests(PlatformFixture platform) : IClassFixture<PlatformFixture>
 {
-    private readonly HttpClient client = platform.CreateClient();
+    private readonly HttpClient client = platform.CreateFounder();
 
     [Fact]
     public async Task A_new_organization_can_start_with_one_team_and_one_project()

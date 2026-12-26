@@ -4,7 +4,11 @@ import type { components, paths } from "./schema";
 export type Organization = components["schemas"]["OrganizationResponse"];
 export type Outcome = components["schemas"]["OutcomeResponse"];
 
-const client = createClient<paths>({ baseUrl: window.location.origin });
+const client = createClient<paths>({
+  baseUrl: window.location.origin,
+  // Looked up at each call, so that a test can answer instead of Assembly.
+  fetch: (request) => fetch(request),
+});
 
 export async function listOrganizations(): Promise<Organization[]> {
   return dataOrThrow(await client.GET("/api/organizations"));
@@ -33,6 +37,9 @@ export async function stateOutcome(organizationId: string, id: string, statement
   throwUnlessOk(result);
 }
 
+/** The founder has to sign in, for the first time or again. */
+export class SignedOutError extends Error {}
+
 interface Result<T> {
   data?: T;
   error?: unknown;
@@ -45,6 +52,10 @@ function dataOrThrow<T>(result: Result<T>): T {
 }
 
 function throwUnlessOk({ response, error }: Result<unknown>) {
+  if (response.status === 401) {
+    throw new SignedOutError("Sign in again.");
+  }
+
   if (!response.ok) {
     throw new Error(
       validationMessage(error) ?? `Assembly answered with status ${response.status}. Try again.`,

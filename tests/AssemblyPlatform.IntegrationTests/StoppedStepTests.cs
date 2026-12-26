@@ -13,7 +13,7 @@ public sealed class StoppedStepTests(PlatformFixture platform) : IClassFixture<P
     public async Task The_founder_sees_a_stopped_step_and_starts_it_again()
     {
         var team = await CreateTeamWithStoppedStepAsync();
-        using var client = platform.CreateClient();
+        using var client = platform.CreateFounder();
         var steps = $"api/organizations/{team.Organization}/stopped-steps";
         var stopped = Assert.Single(await ListAsync(client, steps));
         Assert.Equal((team.Outcome, "GitHub is down."), (stopped.OutcomeId, stopped.Error));
@@ -29,7 +29,7 @@ public sealed class StoppedStepTests(PlatformFixture platform) : IClassFixture<P
     public async Task Another_organization_neither_sees_nor_restarts_it()
     {
         var team = await CreateTeamWithStoppedStepAsync();
-        using var client = platform.CreateClient();
+        using var client = platform.CreateFounder();
         var stopped = Assert.Single(await ListAsync(client, $"api/organizations/{team.Organization}/stopped-steps"));
         var elsewhere = $"api/organizations/{Guid.NewGuid()}/stopped-steps";
 
