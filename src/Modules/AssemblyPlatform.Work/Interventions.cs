@@ -17,6 +17,7 @@ internal sealed class Interventions(WorkDbContext database)
         {
             DecisionKind.RaiseCap => await RaiseCapAsync(outcome, decision.TaskId, decision.Cap, cancellationToken),
             DecisionKind.TryAgain => await TryAgainAsync(outcome, null, cancellationToken),
+            DecisionKind.StopWaiting => StopWaiting(outcome),
             DecisionKind.ReplaceAgent => await ReplaceAgentAsync(outcome, decision.TaskId, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(decision), decision.Kind, null),
         };
@@ -91,6 +92,17 @@ internal sealed class Interventions(WorkDbContext database)
             .Where(session => taskId == null || session.TaskId == taskId)
             .ToListAsync(cancellationToken);
         failed.ForEach(session => session.IsForgiven = true);
+        return null;
+    }
+
+    private static string? StopWaiting(Outcome outcome)
+    {
+        if (outcome.Wait is null)
+        {
+            return "This outcome is not waiting for another one.";
+        }
+
+        outcome.StopWaiting();
         return null;
     }
 

@@ -21,12 +21,12 @@ internal static class WorkQueries
         database.Settings.AnyAsync(
             settings => settings.OrganizationId == organizationId && settings.IsPaused, cancellationToken);
 
-    /// <summary>Counts withdrawn assignments too, so every new one starts another round.</summary>
-    public static Task<int> CountAssignmentsAsync(
+    public static Task<int> CountUnassignedAsync(
         this WorkDbContext database,
         Guid outcomeId,
         CancellationToken cancellationToken) =>
-        database.Assignments.CountAsync(
-            assignment => database.Tasks.Any(task => task.Id == assignment.TaskId && task.OutcomeId == outcomeId),
+        database.Tasks.CountAsync(
+            task => task.OutcomeId == outcomeId && !database.Assignments.Any(assignment =>
+                assignment.TaskId == task.Id && assignment.State != AssignmentState.Withdrawn),
             cancellationToken);
 }

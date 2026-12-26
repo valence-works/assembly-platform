@@ -300,6 +300,10 @@ namespace AssemblyPlatform.Work.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("project_id");
 
+                    b.Property<Guid?>("RepositoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("repository_id");
+
                     b.Property<string>("ResultCommit")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
@@ -372,6 +376,19 @@ namespace AssemblyPlatform.Work.Migrations
                                 .HasMaxLength(50)
                                 .HasColumnType("character varying(50)")
                                 .HasColumnName("rules_stuck_agent");
+                        });
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Wait", "AssemblyPlatform.Work.Outcome.Wait#Wait", b1 =>
+                        {
+                            b1.Property<Guid>("OutcomeId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("wait_outcome_id");
+
+                            b1.Property<string>("Reason")
+                                .IsRequired()
+                                .HasMaxLength(500)
+                                .HasColumnType("character varying(500)")
+                                .HasColumnName("wait_reason");
                         });
 
                     b.HasKey("Id")

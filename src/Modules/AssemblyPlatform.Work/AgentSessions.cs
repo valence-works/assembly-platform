@@ -18,9 +18,14 @@ internal sealed class AgentSessions(
             async (session, outcome) =>
             {
                 session.Report(report.Spent, report.WasActive);
-                if (session.State != SessionState.Active
-                    || await database.IsPausedAsync(outcome.OrganizationId, cancellationToken))
+                if (session.State != SessionState.Active)
                 {
+                    return false;
+                }
+
+                if (await database.IsPausedAsync(outcome.OrganizationId, cancellationToken))
+                {
+                    await EndAsync(session, SessionState.Stopped, null, cancellationToken);
                     return false;
                 }
 
@@ -35,17 +40,19 @@ internal sealed class AgentSessions(
             },
             cancellationToken);
 
-    public Task EndAsync(Guid sessionId, string? problem, CancellationToken cancellationToken) =>
+    public Task EndAsync(Guid sessionId, SessionEnd ending, CancellationToken cancellationToken) =>
         ChangeAsync(
             sessionId,
             async (session, outcome) =>
             {
+                session.Report(ending.Spent, wasActive: false);
                 if (session.State == SessionState.Active)
                 {
+                    await database.SaveChangesAsync(cancellationToken);
                     var state = await IsLeftUndoneAsync(session, outcome, cancellationToken)
                         ? SessionState.Failed
                         : SessionState.Finished;
-                    await EndAsync(session, state, Shorten(problem), cancellationToken);
+                    await EndAsync(session, state, Shorten(ending.Problem), cancellationToken);
                 }
 
                 return true;

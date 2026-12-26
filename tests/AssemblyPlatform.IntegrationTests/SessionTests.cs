@@ -15,7 +15,7 @@ public sealed class SessionTests(PlatformFixture platform) : IClassFixture<Platf
         var (_, builder) = await team.AddAgentAsync("Submit");
         var (_, reviewer) = await team.AddAgentAsync("ReportFinding", "ApproveReview");
 
-        await RunAsync(team, "Plan", (agent, request) => agent.PlanAsync(request, OneTask, default));
+        await RunAsync(team, "Plan", (agent, request) => agent.PlanAsync(request, new(OneTask), default));
         await team.DecideAsync(Guid.NewGuid(), "ApprovePlan");
         var task = Assert.Single(await team.ListTasksAsync()).Id;
         await RunAsync(team, "Assign", (agent, request) => agent.AssignAsync(request, task, builder, default));
@@ -45,7 +45,7 @@ public sealed class SessionTests(PlatformFixture platform) : IClassFixture<Platf
         var team = await CreateLedTeamAsync(startOfWork: "RightAway");
         var (_, builder) = await team.AddAgentAsync("Submit");
         await RunAsync(
-            team, "Plan", (agent, request) => agent.PlanAsync(request, [.. OneTask, .. OneTask], default));
+            team, "Plan", (agent, request) => agent.PlanAsync(request, new([.. OneTask, .. OneTask]), default));
         var tasks = await team.ListTasksAsync();
 
         var assigning = await team.WaitForSessionAsync("Assign");
@@ -65,7 +65,7 @@ public sealed class SessionTests(PlatformFixture platform) : IClassFixture<Platf
         var session = await team.WaitForSessionAsync("Plan");
         await team.EndSessionAsync(session);
 
-        var answer = await team.ActAsync(session, (agent, request) => agent.PlanAsync(request, OneTask, default));
+        var answer = await team.ActAsync(session, (agent, request) => agent.PlanAsync(request, new(OneTask), default));
 
         Assert.Equal("This session has ended. Stop working.", answer.Refusal);
         Assert.Equal("WaitingForPlan", (await team.GetOutcomeAsync()).State);
@@ -106,7 +106,7 @@ public sealed class SessionTests(PlatformFixture platform) : IClassFixture<Platf
     {
         var team = await CreateLedTeamAsync(startOfWork: "RightAway");
         var (_, builder) = await team.AddAgentAsync("Submit", "AskFounder");
-        await RunAsync(team, "Plan", (agent, request) => agent.PlanAsync(request, [.. OneTask, .. OneTask], default));
+        await RunAsync(team, "Plan", (agent, request) => agent.PlanAsync(request, new([.. OneTask, .. OneTask]), default));
         var task = (await team.ListTasksAsync())[0].Id;
         var assigning = await team.WaitForSessionAsync("Assign");
         await DoAsync(team, assigning, (agent, request) => agent.AssignAsync(request, task, builder, default));
@@ -165,7 +165,7 @@ public sealed class SessionTests(PlatformFixture platform) : IClassFixture<Platf
         await team.WaitForWorkerAsync();
 
         Assert.Equal("Stopped", Assert.Single(await team.ListSessionsAsync()).State);
-        var answer = await team.ActAsync(session, (agent, request) => agent.PlanAsync(request, OneTask, default));
+        var answer = await team.ActAsync(session, (agent, request) => agent.PlanAsync(request, new(OneTask), default));
         Assert.False(answer.Accepted);
     }
 

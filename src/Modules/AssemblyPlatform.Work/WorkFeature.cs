@@ -22,6 +22,7 @@ public sealed class WorkFeature : IWebShellFeature
             .AddScoped<AgentRequests>()
             .AddScoped<History>()
             .AddScoped<Plans>()
+            .AddScoped<PlanPlacement>()
             .AddScoped<Questions>()
             .AddScoped<Assignments>()
             .AddScoped<Submissions>()

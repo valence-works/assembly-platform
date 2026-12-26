@@ -23,6 +23,12 @@ internal sealed class Outcome
     /// <summary>Counts the plans, so that an answer to an earlier one is not taken for this one.</summary>
     public int PlanNumber { get; private set; }
 
+    /// <summary>The one repository this outcome changes. Null until there is a plan.</summary>
+    public Guid? RepositoryId { get; private set; }
+
+    /// <summary>What has to be done before this can start. Null when nothing does.</summary>
+    public Wait? Wait { get; private set; }
+
     /// <summary>What keeps this outcome from moving, for the founder to solve. Null when nothing does.</summary>
     public Obstacle? Obstacle { get; set; }
 
@@ -37,18 +43,23 @@ internal sealed class Outcome
         }
     }
 
-    /// <summary>Returns false when the outcome is not waiting for a plan.</summary>
-    public bool TryPlan()
+    /// <param name="repositoryId">Where the work happens.</param>
+    /// <param name="wait">What has to be done first, or null.</param>
+    public void Plan(Guid repositoryId, Wait? wait)
     {
         if (State != OutcomeState.WaitingForPlan)
         {
-            return false;
+            throw new InvalidOperationException($"An outcome that is {State} cannot be planned.");
         }
 
+        RepositoryId = repositoryId;
+        Wait = wait;
         PlanNumber++;
         State = Rules.StartOfWork == StartOfWork.RightAway ? OutcomeState.InProgress : OutcomeState.PlanProposed;
-        return true;
     }
+
+    /// <summary>Lets the work start although what it waited for is not done.</summary>
+    public void StopWaiting() => Wait = null;
 
     /// <summary>Every task passed its review, so the founder can judge the whole.</summary>
     public void PresentResult(string commit)
@@ -59,7 +70,8 @@ internal sealed class Outcome
 
     /// <summary>Whether this decision answers a plan or a result, instead of changing how the work goes.</summary>
     public static bool IsAnswer(DecisionKind kind) =>
-        kind is not (DecisionKind.RaiseCap or DecisionKind.TryAgain or DecisionKind.ReplaceAgent);
+        kind is not (DecisionKind.RaiseCap or DecisionKind.TryAgain or DecisionKind.ReplaceAgent
+            or DecisionKind.StopWaiting);
 
     /// <summary>Returns why the founder cannot decide this now, or null when it is done.</summary>
     public string? Decide(Decision decision)

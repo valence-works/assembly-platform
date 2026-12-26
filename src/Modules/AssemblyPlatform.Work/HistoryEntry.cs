@@ -49,4 +49,5 @@ internal enum HistoryKind
     CapRaised,
     WorkTriedAgain,
     AgentReplaced,
+    WaitEnded,
 }

@@ -117,6 +117,21 @@ public sealed class LimitTests(PlatformFixture platform) : IClassFixture<Platfor
     }
 
     [Fact]
+    public async Task A_lead_that_gets_nowhere_does_not_go_on_forever()
+    {
+        var (team, building) = await StartBuildingAsync(new { startOfWork = "RightAway" }, taskCount: 2);
+        for (var number = 2; number <= 3; number++)
+        {
+            await AssignAsync(team, building.TaskId!.Value, building.AgentId, number);
+        }
+
+        await team.WaitForWorkerAsync();
+
+        Assert.Equal("AgentStuck", (await team.GetOutcomeAsync()).Obstacle?.Kind);
+        Assert.Equal(3, (await team.ListSessionsAsync()).Count(session => session.Purpose == "Assign"));
+    }
+
+    [Fact]
     public async Task Pausing_stops_every_agent_until_the_founder_resumes()
     {
         var (team, building) = await StartBuildingAsync(new { startOfWork = "RightAway" });
@@ -158,16 +173,18 @@ public sealed class LimitTests(PlatformFixture platform) : IClassFixture<Platfor
         Assert.Equal(HttpStatusCode.BadRequest, failure.StatusCode);
     }
 
-    /// <summary>A lead that planned one task and gave it to a builder, whose session has started.</summary>
-    private async Task<(TestTeam Team, SessionView Building)> StartBuildingAsync(object rules)
+    /// <summary>A lead that planned the work and gave the first task to a builder, whose session has started.</summary>
+    private async Task<(TestTeam Team, SessionView Building)> StartBuildingAsync(
+        object rules,
+        int taskCount = 1)
     {
         var team = await TestTeam.CreateLedAsync(platform, rules, "Plan", "Assign");
         var (_, builder) = await team.AddAgentAsync("Submit");
         var planning = await team.WaitForSessionAsync("Plan");
         await team.ActAsync(planning, (lead, request) =>
-            lead.PlanAsync(request, [new PlannedTask("Write the file", "The file opens in Excel")], default));
+            lead.PlanAsync(request, new([.. Enumerable.Repeat(new PlannedTask("Write the file", "The file opens in Excel"), taskCount)]), default));
         await team.EndSessionAsync(planning);
-        await AssignAsync(team, Assert.Single(await team.ListTasksAsync()).Id, builder);
+        await AssignAsync(team, (await team.ListTasksAsync())[0].Id, builder);
         var building = await team.WaitForSessionAsync("Build");
         await team.ActAsync(building, (agent, request) => agent.AcceptAssignmentAsync(request, default));
         return (team, building);

@@ -226,7 +226,7 @@ public sealed class PlanningTests(PlatformFixture platform) : IClassFixture<Plat
         AgentRequest request,
         Guid outcome,
         params PlannedTask[] tasks) =>
-        team.ActAsync(actions => actions.PlanAsync(request, outcome, tasks, default));
+        team.ActAsync(actions => actions.PlanAsync(request, outcome, new(tasks), default));
 
     private static async Task<IEnumerable<PlannedTask>> ListPlanAsync(TestTeam team) =>
         (await team.ListTasksAsync()).Select(task => new PlannedTask(task.Title, task.Check));

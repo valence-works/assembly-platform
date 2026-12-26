@@ -12,6 +12,7 @@ internal sealed class OrganizationsDbContext(DbContextOptions<OrganizationsDbCon
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<Team> Teams => Set<Team>();
     public DbSet<Project> Projects => Set<Project>();
+    public DbSet<Repository> Repositories => Set<Repository>();
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<Agent> Agents => Set<Agent>();
 
@@ -35,6 +36,13 @@ internal sealed class OrganizationsDbContext(DbContextOptions<OrganizationsDbCon
         project.HasOne<Team>().WithMany()
             .HasForeignKey(p => new { p.OrganizationId, p.TeamId })
             .HasPrincipalKey(t => new { t.OrganizationId, t.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        var repository = modelBuilder.Entity<Repository>();
+        repository.Property(r => r.Url).HasMaxLength(Repository.MaximumUrlLength);
+        repository.HasOne<Project>().WithMany()
+            .HasForeignKey(r => new { r.OrganizationId, r.ProjectId })
+            .HasPrincipalKey(p => new { p.OrganizationId, p.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
         var role = modelBuilder.Entity<Role>();

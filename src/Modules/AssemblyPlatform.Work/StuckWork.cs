@@ -43,7 +43,8 @@ internal sealed class StuckWork(
             && await FindLeadAsync(outcome, sessions, cancellationToken) is { } lead)
         {
             await interventions.ReplaceAgentAsync(outcome, step.TaskId, cancellationToken);
-            var round = await database.CountAssignmentsAsync(outcome.Id, cancellationToken);
+            await database.SaveChangesAsync(cancellationToken);
+            var round = await database.CountUnassignedAsync(outcome.Id, cancellationToken);
             return (new NextStep(lead, SessionPurpose.Assign, null, round), null);
         }
 
