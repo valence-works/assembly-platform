@@ -5,8 +5,8 @@ namespace AssemblyPlatform.Work;
 
 /// <summary>
 /// An outcome as the founder sees it. NeedsYou is what only the founder can do now, Question the one question that
-/// waits for an answer, Wait what still has to be merged before this can start, and Merging the rule this outcome
-/// was stated under.
+/// waits for an answer, and Wait what still has to be merged before this can start. IsMergedByFounder says that
+/// Assembly does not merge the result once it is accepted.
 /// </summary>
 internal sealed record OutcomeResponse(
     Guid Id,
@@ -21,7 +21,7 @@ internal sealed record OutcomeResponse(
     Guid? RepositoryId,
     Wait? Wait,
     Obstacle? Obstacle,
-    Merging Merging,
+    bool IsMergedByFounder,
     Delivery? Delivery,
     DateTimeOffset? MergedAt,
     decimal PlanningCap,
@@ -89,7 +89,7 @@ internal sealed class OutcomeOverview(WorkDbContext database)
             outcome.RepositoryId,
             wait,
             outcome.Obstacle,
-            outcome.Rules.Merging,
+            FounderCalls.IsMergedByFounder(outcome),
             outcome.Delivery,
             outcome.MergedAt,
             outcome.PlanningCap,

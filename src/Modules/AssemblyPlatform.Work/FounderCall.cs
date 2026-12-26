@@ -53,9 +53,12 @@ internal static class FounderCalls
         }
 
         var isThere = outcome.Delivery is not null && outcome.Delivery.Commit == outcome.ResultCommit;
-        var isForFounder = outcome.Rules.Merging == Merging.ByFounder || IsWithoutPullRequest(outcome);
-        return isThere && isForFounder ? FounderCall.MergeResult : null;
+        return isThere && IsMergedByFounder(outcome) ? FounderCall.MergeResult : null;
     }
+
+    /// <summary>Whether the founder merges the result, so that accepting it does not.</summary>
+    public static bool IsMergedByFounder(Outcome outcome) =>
+        outcome.Rules.Merging == Merging.ByFounder || IsWithoutPullRequest(outcome);
 
     /// <summary>Whether the result is in a repository that is not on GitHub.</summary>
     private static bool IsWithoutPullRequest(Outcome outcome) =>

@@ -1,39 +1,23 @@
-import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, test, vi } from "vitest";
-import { createQueryClient } from "./api/queryClient";
-import { App } from "./App";
-
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
-
-function renderApp(answer: () => Response) {
-  vi.stubGlobal("fetch", () => Promise.resolve(answer()));
-  render(
-    <QueryClientProvider client={createQueryClient()}>
-      <App />
-    </QueryClientProvider>,
-  );
-}
+import { expect, test } from "vitest";
+import { openPage, organizationId } from "./testing";
 
 const signedOut = () => new Response(null, { status: 401 });
 
 test("a founder who is not signed in is asked for the key", async () => {
-  renderApp(signedOut);
+  openPage("", signedOut);
 
   expect(await screen.findByLabelText("Key")).toBeDefined();
 });
 
 test("a founder whose sign-in ends while working is asked for the key", async () => {
   let isSignedIn = true;
-  renderApp(() => (isSignedIn ? Response.json([]) : signedOut()));
-  await userEvent.type(await screen.findByLabelText("New organization"), "Harbor");
+  openPage(`#/${organizationId}`, () => (isSignedIn ? undefined : signedOut()));
+  await userEvent.type(await screen.findByLabelText("Message to Ada"), "Export invoices");
 
   isSignedIn = false;
-  await userEvent.click(screen.getByText("Create"));
+  await userEvent.click(screen.getByRole("button", { name: "Start" }));
 
   expect(await screen.findByLabelText("Key")).toBeDefined();
 });

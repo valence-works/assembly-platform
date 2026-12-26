@@ -54,6 +54,22 @@ public sealed class FounderCallTests
         Assert.Equal(expected, FounderCalls.Find(outcome, hasOpenQuestion: false)?.ToString());
     }
 
+    [Theory]
+    [InlineData("ByFounder", "nothing", true)]
+    [InlineData("OnAcceptance", "nothing", false)]
+    [InlineData("OnAcceptance", "offered", false)]
+    [InlineData("OnAcceptance", "pushed", true)]
+    public void The_founder_knows_who_merges_before_accepting(string merging, string delivery, bool expected)
+    {
+        var outcome = CreateReady(Enum.Parse<Merging>(merging));
+        if (FindDelivery(delivery) is { } known)
+        {
+            outcome.Deliver(known);
+        }
+
+        Assert.Equal(expected, FounderCalls.IsMergedByFounder(outcome));
+    }
+
     [Fact]
     public void Nothing_is_asked_about_an_outcome_that_was_rejected()
     {
