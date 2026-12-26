@@ -103,6 +103,14 @@ public sealed class ContainerTests
         await WaitForContainersAsync(workspace, containers => containers == "");
     }
 
+    [Fact]
+    public void The_workspace_folder_may_be_configured_as_a_relative_path()
+    {
+        var settings = new AgentSettings { WorkspaceFolder = Path.Combine("elsewhere", "..", "workspaces") };
+
+        Assert.Equal(Path.Combine(Environment.CurrentDirectory, "workspaces"), settings.WorkspaceFolder);
+    }
+
     /// <summary>An agent can make its workspace point at any folder, such as another repository of the founder.</summary>
     [Fact]
     public async Task A_link_out_of_the_workspace_leads_nowhere()
