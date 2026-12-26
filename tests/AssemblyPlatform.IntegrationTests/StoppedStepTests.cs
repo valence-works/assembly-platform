@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using AssemblyPlatform.Data.Queue;
-using Microsoft.EntityFrameworkCore;
 
 namespace AssemblyPlatform.IntegrationTests;
 

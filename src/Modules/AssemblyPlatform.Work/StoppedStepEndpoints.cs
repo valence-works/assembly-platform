@@ -51,7 +51,7 @@ internal static class StoppedStepEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>A step is about an outcome or about one of its sessions.</summary>
+    /// <summary>A step is about an outcome, or about one of its sessions once agents run.</summary>
     private static async Task<List<StoppedStepResponse>> FindAsync(
         Guid organizationId,
         WorkDbContext database,

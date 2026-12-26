@@ -1,4 +1,8 @@
 using System.Text.Json;
+using AssemblyPlatform.Host;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.OpenApi;
 
 namespace AssemblyPlatform.IntegrationTests;
 
@@ -33,9 +37,16 @@ public sealed class ApiDescriptionTests(PlatformFixture platform) : IClassFixtur
         });
     }
 
+    /// <summary>
+    /// Builds it outside the modules, as the command does that feeds the front end. A request over HTTP runs
+    /// inside them, where a service is recognized and the mistake stays hidden.
+    /// </summary>
     private async Task<JsonElement> ReadAsync()
     {
-        var json = await platform.CreateClient().GetStringAsync("openapi/v1.json");
-        return JsonDocument.Parse(json).RootElement;
+        await platform.Services.GetRequiredService<PlatformShell>().ActivateAsync(default);
+        var document = await platform.Services
+            .GetRequiredKeyedService<IOpenApiDocumentProvider>("v1")
+            .GetOpenApiDocumentAsync();
+        return JsonDocument.Parse(await document.SerializeAsJsonAsync(OpenApiSpecVersion.OpenApi3_1)).RootElement;
     }
 }
