@@ -117,12 +117,11 @@ public sealed class BriefingTests(PlatformFixture platform) : IClassFixture<Plat
         var (_, builder) = await team.AddAgentAsync("Submit");
         var planning = await team.WaitForSessionAsync("Plan");
         await team.ActAsync(planning, (agent, request) => agent.PlanAsync(request, new(TwoTasks), default));
-        await team.EndSessionAsync(planning);
         var tasks = await team.ListTasksAsync();
         var work = new TaskInProgress(team, tasks[0].Id, builder, builder);
         await work.TakeAsync();
         await (work with { Task = tasks[1].Id }).TakeAsync();
-        await team.EndSessionAsync(await team.WaitForSessionAsync("Assign"));
+        await team.EndSessionAsync(planning);
         await team.ReportAsync(await team.WaitForSessionAsync("Build"), spent: 2);
 
         var briefing = await FindAsync(team, await team.WaitForSessionAsync("RaiseCap"));
