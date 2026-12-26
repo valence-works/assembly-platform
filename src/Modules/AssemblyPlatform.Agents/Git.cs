@@ -13,6 +13,9 @@ internal sealed record GitResult(int ExitCode, string Output, string Error)
 
 internal static class Git
 {
+    /// <summary>Long enough to copy a large repository, and an end to a connection that hangs.</summary>
+    private static readonly TimeSpan TimeLimit = TimeSpan.FromMinutes(10);
+
     /// <summary>Runs a git command that has to succeed, and returns what it printed.</summary>
     public static async Task<string> RunAsync(string folder, string[] arguments, CancellationToken cancellationToken)
     {
@@ -41,19 +44,22 @@ internal static class Git
                 Environment = { ["GIT_TERMINAL_PROMPT"] = "0" },
             },
         };
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(TimeLimit);
         process.Start();
         process.StandardInput.Close();
         try
         {
-            var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
-            var error = process.StandardError.ReadToEndAsync(cancellationToken);
-            await process.WaitForExitAsync(cancellationToken);
+            var output = process.StandardOutput.ReadToEndAsync(limit.Token);
+            var error = process.StandardError.ReadToEndAsync(limit.Token);
+            await process.WaitForExitAsync(limit.Token);
             return new GitResult(process.ExitCode, await output, await error);
         }
         catch (OperationCanceledException)
         {
             process.Kill(entireProcessTree: true);
-            throw;
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new TimeoutException($"git {arguments[0]} took longer than {TimeLimit.TotalMinutes} minutes.");
         }
     }
 }

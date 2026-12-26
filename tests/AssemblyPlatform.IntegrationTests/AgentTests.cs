@@ -81,6 +81,30 @@ public sealed class AgentTests(AgentFixture platform) : IClassFixture<AgentFixtu
         Assert.Equal("Stopped", (await team.WaitForSessionAsync("Build")).State);
     }
 
+    /// <summary>A long text does not fit in the pipe to the program, so writing it only ends with the program.</summary>
+    [Fact]
+    public async Task A_program_that_stops_reading_is_stopped_too()
+    {
+        const string script =
+            """
+            answer() { read -r line; id=${line#*\"id\":}; echo "{\"jsonrpc\":\"2.0\",\"id\":${id%%[,\}]*},\"result\":$1}"; }
+            answer '{"protocolVersion":1,"agentCapabilities":{"mcpCapabilities":{"http":true}}}'
+            answer '{"sessionId":"deaf"}'
+            echo ready >&2
+            sleep 600
+            """;
+        var program = new AgentProgram { Name = "deaf", Command = "bash", Arguments = ["-c", script] };
+        var process = AgentProcess.Start(program, Path.GetTempPath());
+        var work = process.WorkAsync("/", new McpServer("http", "assembly", new("http://localhost"), []), new('x', 200_000));
+        await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+        Assert.False(work.IsCompleted);
+
+        await process.DisposeAsync().AsTask().WaitAsync(
+            TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+
+        Assert.StartsWith("The agent's program stopped unexpectedly.", await work, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Nobody_acts_without_the_key_of_a_running_agent()
     {

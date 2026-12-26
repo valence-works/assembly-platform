@@ -125,13 +125,8 @@ internal sealed class AgentProcess : IAsyncDisposable
     {
         try
         {
-            if (sessionId is not null && !process.HasExited)
-            {
-                await connection.NotifyWithParameterObjectAsync("session/cancel", new CancelNotification(sessionId));
-            }
-
-            process.StandardInput.Close();
-            await process.WaitForExitAsync().WaitAsync(StopTime);
+            // On a thread of its own, because writing to a program that stopped reading blocks.
+            await Task.Run(StopAsync).WaitAsync(StopTime);
         }
         catch (Exception exception) when (exception is TimeoutException or IOException or ObjectDisposedException
             or ConnectionLostException)
@@ -141,6 +136,17 @@ internal sealed class AgentProcess : IAsyncDisposable
 
         connection.Dispose();
         process.Dispose();
+    }
+
+    private async Task StopAsync()
+    {
+        if (sessionId is not null && !process.HasExited)
+        {
+            await connection.NotifyWithParameterObjectAsync("session/cancel", new CancelNotification(sessionId));
+        }
+
+        process.StandardInput.Close();
+        await process.WaitForExitAsync();
     }
 
     private Task<T> InvokeAsync<T>(string method, object request) =>

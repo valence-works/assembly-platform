@@ -120,7 +120,7 @@ internal sealed class SourceCode(IOptions<AgentSettings> settings)
         if (Directory.Exists(copy))
         {
             await Git.RunAsync(
-                copy, ["fetch", "--quiet", "origin", "+refs/heads/*:refs/heads/*"], cancellationToken);
+                copy, ["fetch", "--quiet", "--prune", "origin", "+refs/heads/*:refs/heads/*"], cancellationToken);
             return;
         }
 

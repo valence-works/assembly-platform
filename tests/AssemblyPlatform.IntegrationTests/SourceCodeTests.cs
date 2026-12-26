@@ -57,6 +57,16 @@ public sealed class SourceCodeTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_branch_can_make_way_for_a_folder_of_the_same_name()
+    {
+        await TestGit.RunAsync(Origin, "branch", "feature");
+        await CopyAsync("earlier");
+        await TestGit.RunAsync(Origin, "branch", "--move", "feature", "feature/export");
+
+        await CopyAsync("later");
+    }
+
+    [Fact]
     public async Task A_version_has_to_exist_and_to_build_on_what_was_approved()
     {
         var first = await CopyAsync("first");

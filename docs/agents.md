@@ -77,4 +77,5 @@ text in a repository can mislead it. Use a container for anything but a reposito
 ```
 
 Assembly replaces `{workspace}`. The image is yours: it needs the agent, git and whatever your project builds
-with. This example has not been tried yet.
+with. With Docker Desktop, `host.docker.internal` reaches Assembly on your machine. On Linux you also have to let
+Assembly listen on an address the container can reach. This example has not been tried yet.

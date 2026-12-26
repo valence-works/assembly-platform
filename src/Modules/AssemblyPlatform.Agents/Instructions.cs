@@ -56,8 +56,8 @@ internal static class Instructions
 
         if (briefing.Purpose == SessionPurpose.Plan)
         {
-            AddSection(text, "Repositories", repositories.Select(repository =>
-                $"- {repository.Value.Url} in folder {repository.Key} (repository {repository.Value.Id})"));
+            AddSection(text, "Repositories, by their folder in your workspace", repositories.Select(repository =>
+                $"- {repository.Key} (repository {repository.Value.Id})"));
             AddSection(text, "The plan the founder wants changed", briefing.PlanToChange?.Tasks.Select(task =>
                 $"- {task.Title}\n  Check: {task.Check}") ?? []);
             AddSection(text, "Other open outcomes in this project", briefing.OtherOutcomes.Select(outcome =>

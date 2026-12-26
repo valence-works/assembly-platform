@@ -29,6 +29,16 @@ public class PlatformFixture : WebApplicationFactory<PlatformShell>, IAsyncLifet
         GC.SuppressFinalize(this);
     }
 
+    /// <summary>Forgets what a developer's environment says about agents, for the reason below.</summary>
+    static PlatformFixture()
+    {
+        foreach (var name in Environment.GetEnvironmentVariables().Keys.Cast<string>()
+            .Where(name => name.StartsWith("Agents__", StringComparison.OrdinalIgnoreCase)))
+        {
+            Environment.SetEnvironmentVariable(name, null);
+        }
+    }
+
     /// <summary>An environment of its own, so that the agents a developer set up never start in a test.</summary>
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
         builder

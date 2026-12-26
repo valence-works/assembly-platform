@@ -21,8 +21,7 @@ dotnet run --project src/AssemblyPlatform.Host
 ```
 
 Then open <http://localhost:5080>. To let agents work, [set them up](docs/agents.md), or run
-`scripts/run-simulated.sh` to look around without an account.
- For front-end work, also run `npm --prefix src/web run dev`.
+`scripts/run-simulated.sh` to look around without an account. For front-end work, also run `npm --prefix src/web run dev`.
 
 `scripts/check.sh` runs what a pull request must pass. Tests create and drop their own databases.
 Set `ASSEMBLY_TEST_SERVER` to use a server other than `localhost`.
