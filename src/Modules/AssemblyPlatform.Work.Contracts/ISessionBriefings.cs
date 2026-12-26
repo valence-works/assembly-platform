@@ -18,31 +18,52 @@ public interface ISessionBriefings
 /// <param name="Spent">What was reported so far, in dollars. A new start of the same session comes on top of it.</param>
 public sealed record ActiveSession(Guid Id, Guid AgentId, decimal Spent);
 
-/// <param name="AgentId">The agent that does the work.</param>
-/// <param name="Purpose">What the agent is asked to do.</param>
-/// <param name="OutcomeId">The outcome it works on.</param>
-/// <param name="ProjectId">The project of that outcome.</param>
-/// <param name="TaskId">The task it is about, or null when that is the outcome as a whole.</param>
-/// <param name="Statement">What the founder asked for.</param>
-/// <param name="RepositoryId">Where the work happens, or null when no plan has decided that yet.</param>
-/// <param name="StartCommit">The newest approved version of the whole. Null before the first one.</param>
-/// <param name="Tasks">All tasks of the outcome, in order.</param>
-/// <param name="FounderWords">What the founder wrote with decisions about this outcome, oldest first.</param>
-/// <param name="Questions">What agents asked the founder about this outcome and what the founder answered.</param>
-/// <param name="OtherOutcomes">Work in the same project that is not closed yet.</param>
-public sealed record SessionBriefing(
-    Guid AgentId,
-    SessionPurpose Purpose,
-    Guid OutcomeId,
-    Guid ProjectId,
-    Guid? TaskId,
-    string Statement,
-    Guid? RepositoryId,
-    string? StartCommit,
-    IReadOnlyList<BriefedTask> Tasks,
-    IReadOnlyList<string> FounderWords,
-    IReadOnlyList<BriefedQuestion> Questions,
-    IReadOnlyList<BriefedOutcome> OtherOutcomes);
+/// <summary>What the record holds about a session, so that an agent that remembers nothing can do the work.</summary>
+public sealed record SessionBriefing
+{
+    /// <summary>The agent that does the work.</summary>
+    public required Guid AgentId { get; init; }
+
+    public required SessionPurpose Purpose { get; init; }
+
+    /// <summary>The task it is about, or null when that is the outcome as a whole.</summary>
+    public required Guid? TaskId { get; init; }
+
+    public required Guid OutcomeId { get; init; }
+    public required Guid ProjectId { get; init; }
+
+    /// <summary>What the founder asked for.</summary>
+    public required string Statement { get; init; }
+
+    /// <summary>Where the work happens, or null when no plan has decided that yet.</summary>
+    public required Guid? RepositoryId { get; init; }
+
+    /// <summary>The newest approved version of the whole. Null before the first one.</summary>
+    public required string? StartCommit { get; init; }
+
+    /// <summary>How far the lead may raise the cap of a task, in dollars. Null when only the founder may.</summary>
+    public required decimal? LeadMayRaiseCapTo { get; init; }
+
+    /// <summary>All tasks of the outcome, in order.</summary>
+    public required IReadOnlyList<BriefedTask> Tasks { get; init; }
+
+    /// <summary>The plan the founder wants changed. Null when there is none, or a newer plan replaced it.</summary>
+    public required OutcomePlan? PlanToChange { get; init; }
+
+    /// <summary>What the founder wrote with decisions about this outcome, oldest first.</summary>
+    public required IReadOnlyList<BriefedDecision> FounderWords { get; init; }
+
+    /// <summary>What agents asked the founder about this outcome, oldest first.</summary>
+    public required IReadOnlyList<BriefedQuestion> Questions { get; init; }
+
+    /// <summary>Work in the same project that is not closed yet.</summary>
+    public required IReadOnlyList<BriefedOutcome> OtherOutcomes { get; init; }
+}
+
+/// <param name="Kind">What the founder decided, such as "ChangePlan".</param>
+/// <param name="TaskId">The task it was about, or null when that was the outcome as a whole.</param>
+/// <param name="Words">What the founder wrote with it.</param>
+public sealed record BriefedDecision(string Kind, Guid? TaskId, string Words);
 
 /// <param name="Id">The task.</param>
 /// <param name="Title">What has to be done.</param>
@@ -73,8 +94,8 @@ public sealed record BriefedVersion(
     IReadOnlyList<string> Findings);
 
 /// <param name="Text">What an agent asked.</param>
-/// <param name="Answer">What the founder answered.</param>
-public sealed record BriefedQuestion(string Text, string Answer);
+/// <param name="Answer">What the founder answered, or null when there is no answer yet.</param>
+public sealed record BriefedQuestion(string Text, string? Answer);
 
 /// <param name="Id">The outcome.</param>
 /// <param name="Statement">What the founder asked for.</param>

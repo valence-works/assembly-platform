@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AssemblyPlatform.Work.Contracts;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,19 +26,42 @@ internal sealed class SessionBriefings(WorkDbContext database) : ISessionBriefin
         var outcome = await database.Outcomes
             .AsNoTracking()
             .SingleAsync(o => o.Id == session.OutcomeId, cancellationToken);
-        return new SessionBriefing(
-            session.AgentId,
-            session.Purpose,
-            outcome.Id,
-            outcome.ProjectId,
-            session.TaskId,
-            outcome.Statement,
-            outcome.RepositoryId,
-            await FindStartCommitAsync(outcome.Id, cancellationToken),
-            await ListTasksAsync(outcome.Id, cancellationToken),
-            await ListFounderWordsAsync(outcome.Id, cancellationToken),
-            await ListQuestionsAsync(outcome.Id, cancellationToken),
-            await ListOtherOutcomesAsync(outcome, cancellationToken));
+        var tasks = await ListTasksAsync(outcome.Id, cancellationToken);
+        return new SessionBriefing
+        {
+            AgentId = session.AgentId,
+            Purpose = session.Purpose,
+
+            // The lead's own session is not about a task, so that raising a cap does not count towards it.
+            TaskId = session.Purpose == SessionPurpose.RaiseCap ? tasks[session.Round - 1].Id : session.TaskId,
+            OutcomeId = outcome.Id,
+            ProjectId = outcome.ProjectId,
+            Statement = outcome.Statement,
+            RepositoryId = outcome.RepositoryId,
+            StartCommit = await FindStartCommitAsync(outcome.Id, cancellationToken),
+            LeadMayRaiseCapTo = outcome.Rules.LeadMayRaiseCapTo,
+            Tasks = tasks,
+            PlanToChange = await FindPlanToChangeAsync(outcome, cancellationToken),
+            FounderWords = await ListFounderWordsAsync(outcome.Id, cancellationToken),
+            Questions = await ListQuestionsAsync(outcome.Id, cancellationToken),
+            OtherOutcomes = await ListOtherOutcomesAsync(outcome, cancellationToken),
+        };
+    }
+
+    /// <summary>Its tasks are gone by then, but the request that proposed them is kept.</summary>
+    private async Task<OutcomePlan?> FindPlanToChangeAsync(Outcome outcome, CancellationToken cancellationToken)
+    {
+        var details = await database.Requests
+            .Where(request => request.OutcomeId == outcome.Id
+                && request.Action == ActionKind.Plan
+                && request.Refusal == null)
+            .Where(_ => database.Decisions.Any(decision => decision.OutcomeId == outcome.Id
+                && decision.Kind == DecisionKind.ChangePlan
+                && decision.PlanNumber == outcome.PlanNumber))
+            .OrderByDescending(request => request.AnsweredAt)
+            .Select(request => request.Details)
+            .FirstOrDefaultAsync(cancellationToken);
+        return details is null ? null : JsonSerializer.Deserialize<OutcomePlan>(details);
     }
 
     /// <summary>Tasks build on each other, so the newest approved version holds all earlier ones.</summary>
@@ -80,19 +104,20 @@ internal sealed class SessionBriefings(WorkDbContext database) : ISessionBriefin
                  .ToList()))
         .ToListAsync(cancellationToken);
 
-    private Task<List<string>> ListFounderWordsAsync(Guid outcomeId, CancellationToken cancellationToken) =>
+    private Task<List<BriefedDecision>> ListFounderWordsAsync(
+        Guid outcomeId,
+        CancellationToken cancellationToken) =>
         database.Decisions
             .Where(decision => decision.OutcomeId == outcomeId && decision.Words != null)
             .OrderBy(decision => decision.DecidedAt)
-            .Select(decision => decision.Words!)
+            .Select(decision => new BriefedDecision(decision.Kind.ToString(), decision.TaskId, decision.Words!))
             .ToListAsync(cancellationToken);
 
-    /// <summary>Nobody works while a question is open, so every one has an answer.</summary>
     private Task<List<BriefedQuestion>> ListQuestionsAsync(Guid outcomeId, CancellationToken cancellationToken) =>
         database.Questions
-            .Where(question => question.OutcomeId == outcomeId && question.Answer != null)
+            .Where(question => question.OutcomeId == outcomeId)
             .OrderBy(question => question.AskedAt)
-            .Select(question => new BriefedQuestion(question.Text, question.Answer!))
+            .Select(question => new BriefedQuestion(question.Text, question.Answer))
             .ToListAsync(cancellationToken);
 
     private Task<List<BriefedOutcome>> ListOtherOutcomesAsync(Outcome outcome, CancellationToken cancellationToken) =>

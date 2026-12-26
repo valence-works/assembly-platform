@@ -38,7 +38,8 @@ public sealed class BriefingTests(PlatformFixture platform) : IClassFixture<Plat
 
         Assert.Equal((builder, SessionPurpose.Build), (briefing.AgentId, briefing.Purpose));
         Assert.Equal("Customers can export invoices", briefing.Statement);
-        Assert.Equal("Keep it small.", Assert.Single(briefing.FounderWords));
+        Assert.Equal(
+            new BriefedDecision("ApprovePlan", null, "Keep it small."), Assert.Single(briefing.FounderWords));
         Assert.Equal(new BriefedQuestion("Which columns?", "All of them."), Assert.Single(briefing.Questions));
         var task = briefing.Tasks[0];
         Assert.Equal((tasks[0].Id, true, 2), (briefing.TaskId, task.IsAccepted, task.Spent));
@@ -85,6 +86,60 @@ public sealed class BriefingTests(PlatformFixture platform) : IClassFixture<Plat
         var briefing = await FindAsync(team, await team.WaitForSessionAsync("Plan"));
 
         Assert.Equal(open.Outcome, Assert.Single(briefing.OtherOutcomes).Id);
+    }
+
+    [Fact]
+    public async Task A_lead_hears_which_plan_to_change_until_there_is_a_new_one()
+    {
+        var team = await TestTeam.CreateLedAsync(platform, rules: null, "Plan", "Assign");
+        var planning = await team.WaitForSessionAsync("Plan");
+        Assert.Null((await FindAsync(team, planning)).PlanToChange);
+        await team.ActAsync(planning, (agent, request) => agent.PlanAsync(request, new(TwoTasks), default));
+        await team.EndSessionAsync(planning);
+
+        await team.DecideAsync(Guid.NewGuid(), "ChangePlan", "Leave out the second task.");
+        var changing = await team.WaitForSessionAsync("Plan", number: 2);
+        var briefing = await FindAsync(team, changing);
+
+        Assert.Equal(TwoTasks, briefing.PlanToChange?.Tasks);
+        Assert.Empty(briefing.Tasks);
+        await team.ActAsync(changing, (agent, request) => agent.PlanAsync(request, new([TwoTasks[0]]), default));
+        await team.EndSessionAsync(changing);
+        await team.DecideAsync(Guid.NewGuid(), "ApprovePlan");
+        Assert.Null((await FindAsync(team, await team.WaitForSessionAsync("Assign"))).PlanToChange);
+    }
+
+    [Fact]
+    public async Task A_lead_hears_which_cap_to_raise_and_how_far()
+    {
+        var rules = new { startOfWork = "RightAway", spendingCap = 2, leadMayRaiseCapTo = 10 };
+        var team = await TestTeam.CreateLedAsync(platform, rules, "Plan", "Assign");
+        var (_, builder) = await team.AddAgentAsync("Submit");
+        var planning = await team.WaitForSessionAsync("Plan");
+        await team.ActAsync(planning, (agent, request) => agent.PlanAsync(request, new(TwoTasks), default));
+        await team.EndSessionAsync(planning);
+        var tasks = await team.ListTasksAsync();
+        var work = new TaskInProgress(team, tasks[0].Id, builder, builder);
+        await work.TakeAsync();
+        await (work with { Task = tasks[1].Id }).TakeAsync();
+        await team.EndSessionAsync(await team.WaitForSessionAsync("Assign"));
+        await team.ReportAsync(await team.WaitForSessionAsync("Build"), spent: 2);
+
+        var briefing = await FindAsync(team, await team.WaitForSessionAsync("RaiseCap"));
+
+        Assert.Equal((tasks[0].Id, 10m), (briefing.TaskId, briefing.LeadMayRaiseCapTo));
+    }
+
+    [Fact]
+    public async Task An_agent_that_starts_again_still_hears_its_open_question()
+    {
+        var team = await TestTeam.CreateLedAsync(platform, rules: null, "Plan", "AskFounder");
+        var planning = await team.WaitForSessionAsync("Plan");
+
+        await team.ActAsync(planning, (agent, request) => agent.AskFounderAsync(request, "Which columns?", default));
+
+        Assert.Equal(
+            new BriefedQuestion("Which columns?", null), Assert.Single((await FindAsync(team, planning)).Questions));
     }
 
     [Fact]
