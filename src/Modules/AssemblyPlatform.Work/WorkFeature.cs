@@ -29,6 +29,7 @@ public sealed class WorkFeature : IWebShellFeature
             .AddScoped<TeamActions>()
             .AddScoped<ISessionActions, SessionActions>()
             .AddScoped<IAgentSessions, AgentSessions>()
+            .AddScoped<ISessionBriefings, SessionBriefings>()
             .AddScoped<NextSteps>()
             .AddScoped<StuckWork>()
             .AddScoped<Interventions>()
