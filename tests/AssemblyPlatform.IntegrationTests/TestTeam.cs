@@ -119,7 +119,7 @@ internal sealed class TestTeam
         var id = Guid.NewGuid();
         await PutAsync(
             $"{Root}/repositories/{id}",
-            new { projectId = Organization, url = url ?? $"https://git.example/harbor/{id:N}" });
+            new { projectId = Organization, url = url ?? $"file:///no-such-folder/{id:N}" });
         return id;
     }
 

@@ -78,12 +78,13 @@ internal sealed class Outcome
 
     /// <summary>
     /// A result that is merged is accepted, also when the founder did so on GitHub without a word here. When the
-    /// founder asked for changes in the meantime, the work on those goes on.
+    /// founder asked for changes in the meantime, the next version still has to get there.
     /// </summary>
     public void Deliver(Delivery delivery)
     {
-        Delivery = delivery;
-        if (delivery.State == DeliveryState.Merged && (IsClosed || State == OutcomeState.Ready))
+        var isWanted = IsClosed || State == OutcomeState.Ready;
+        Delivery = isWanted ? delivery : delivery with { State = DeliveryState.Open };
+        if (Delivery.State == DeliveryState.Merged)
         {
             MergedAt ??= DateTimeOffset.UtcNow;
             State = IsClosed ? State : OutcomeState.Accepted;

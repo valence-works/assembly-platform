@@ -62,7 +62,6 @@ public sealed class GitHubFixture : PlatformFixture
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);
-        builder.UseSetting("Repositories:Folder", Path.Combine(folder.FullName, "copies"));
         builder.UseSetting("Repositories:CheckInterval", "00:00:00");
         builder.UseSetting("GitHub:Token", FakeGitHub.Token);
         builder.UseSetting("GitHub:ApiUrl", apiUrl!.AbsoluteUri);

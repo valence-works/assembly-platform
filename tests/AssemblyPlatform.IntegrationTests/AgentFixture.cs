@@ -15,8 +15,6 @@ public sealed class AgentFixture : PlatformFixture
 
     public AgentFixture() => UseKestrel(port);
 
-    public string Copies => Path.Combine(folder.FullName, "copies");
-
     private string Workspaces => Path.Combine(folder.FullName, "workspaces");
 
     /// <summary>Makes a new repository with one commit, and returns its address.</summary>
@@ -38,7 +36,6 @@ public sealed class AgentFixture : PlatformFixture
         base.ConfigureWebHost(builder);
         builder.UseSetting("Agents:AssemblyUrl", $"http://localhost:{port}");
         builder.UseSetting("Agents:WorkspaceFolder", Workspaces);
-        builder.UseSetting("Repositories:Folder", Copies);
         builder.UseSetting("Repositories:CheckInterval", "00:00:00");
         string[] programs = ["good", "crash-once", "idle", "never-stop", "cost 3", "missing"];
         for (var index = 0; index < programs.Length; index++)

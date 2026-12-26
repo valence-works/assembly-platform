@@ -154,7 +154,7 @@ internal sealed class FakeGitHub(string folder) : IAsyncDisposable
         state = pull.State,
         merged = pull.IsMerged,
         mergeable_state = pull.MergeableState,
-        updated_at = "2026-01-01T00:00:00Z",
+        updated_at = pull.UpdatedAt,
         head = new { sha = await FindHeadAsync(pull) },
     };
 
@@ -176,6 +176,8 @@ internal sealed class FakePullRequest(string repository, int number, string titl
     public string Branch => branch;
     public string State { get; set; } = "open";
     public required string MergeableState { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     /// <summary>How often Assembly looked at it.</summary>
     public int Looks { get; set; }

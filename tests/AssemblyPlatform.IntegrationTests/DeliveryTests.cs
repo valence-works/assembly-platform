@@ -61,6 +61,43 @@ public sealed class DeliveryTests(GitHubFixture platform) : IClassFixture<GitHub
     }
 
     [Fact]
+    public async Task Checks_get_time_to_start()
+    {
+        var (team, pull) = await FinishAsync("OnAcceptance");
+        pull.UpdatedAt = DateTimeOffset.UtcNow.AddHours(1);
+
+        (await team.AcceptAsync()).EnsureSuccessStatusCode();
+        await WaitForLooksAsync(pull);
+        Assert.False(pull.IsMerged);
+
+        pull.UpdatedAt = DateTimeOffset.UtcNow;
+        await team.WaitForOutcomeAsync(outcome => outcome.Delivery?.State == "Merged");
+    }
+
+    [Fact]
+    public async Task A_version_after_one_that_was_merged_has_to_be_merged_too()
+    {
+        var (team, pull) = await FinishAsync("ByFounder");
+        var first = (await team.GetOutcomeAsync()).ResultCommit;
+        pull.WhileLooking = async () =>
+        {
+            pull.WhileLooking = null;
+            await platform.GitHub.MergeAsync(pull);
+            (await team.AskForChangesAsync("Use commas")).EnsureSuccessStatusCode();
+        };
+        await WaitUntilAsync(() => pull.WhileLooking is null);
+        await team.WaitForWorkerAsync();
+        platform.GitHub.LosesNextAnswer = true;
+
+        var second = await BuildAsync(team, first);
+
+        var delivered = await team.WaitForOutcomeAsync(outcome =>
+            outcome.Delivery is { Problem: null } delivery && delivery.Commit == second);
+        Assert.Equal("Ready", delivered.State);
+        Assert.NotEqual(pull, platform.GitHub.Find(delivered.Delivery!.PullRequestUrl!));
+    }
+
+    [Fact]
     public async Task Assembly_never_merges_what_was_not_reviewed()
     {
         var (team, pull) = await FinishAsync("OnAcceptance");

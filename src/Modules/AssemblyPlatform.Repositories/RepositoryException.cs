@@ -6,5 +6,5 @@ namespace AssemblyPlatform.Repositories;
 [SuppressMessage(
     "Design",
     "S3871:Exception types should be public",
-    Justification = "It never leaves this module, and only the feature class of a module is public.")]
+    Justification = "Only the feature class of a module is public. Others only show its message.")]
 internal sealed class RepositoryException(string message) : Exception(message);

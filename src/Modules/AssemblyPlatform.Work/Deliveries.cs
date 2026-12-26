@@ -39,13 +39,14 @@ internal sealed class Deliveries(
             {
                 var outcome = await database.Outcomes.SingleAsync(o => o.Id == outcomeId, cancellationToken);
                 var earlier = outcome.Delivery;
+                var wasMerged = outcome.MergedAt is not null;
                 outcome.Deliver(delivery with { Problem = Shorten(delivery.Problem) });
                 if (delivery.PullRequestUrl is { } opened && opened != earlier?.PullRequestUrl)
                 {
                     history.AddWithoutAgent(outcome, HistoryKind.PullRequestOpened, opened);
                 }
 
-                if (earlier?.State != DeliveryState.Merged && delivery.State == DeliveryState.Merged)
+                if (!wasMerged && outcome.MergedAt is not null)
                 {
                     history.AddWithoutAgent(outcome, HistoryKind.ResultMerged, delivery.PullRequestUrl);
                     await queue.EnqueueAsync(AdvanceOutcome.StepKind, outcome.Id, cancellationToken);
