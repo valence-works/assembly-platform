@@ -9,4 +9,7 @@ internal sealed class Agent
     public required Guid OrganizationId { get; init; }
     public required Guid RoleId { get; init; }
     public required string Name { get; init; }
+
+    /// <summary>What it runs on, by the name the server's configuration gives it. Null for the default.</summary>
+    public string? Program { get; set; }
 }

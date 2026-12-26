@@ -159,8 +159,8 @@ public sealed class AssignmentTests(PlatformFixture platform) : IClassFixture<Pl
     {
         var (team, task) = await CreatePlannedTeamAsync();
         var secondTeam = await team.AddTeamAsync();
-        var (_, builder) = await team.AddAgentToAsync(secondTeam, "Submit");
-        var (_, lead) = await team.AddAgentToAsync(secondTeam, "Assign");
+        var (_, builder) = await team.AddAgentToAsync(secondTeam, ["Submit"]);
+        var (_, lead) = await team.AddAgentToAsync(secondTeam, ["Assign"]);
 
         var toOutsider = await AssignAsync(team, task, builder);
         var byOutsider = await team.ActAsync(actions =>

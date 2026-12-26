@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <UserSecretsId>assembly-platform</UserSecretsId>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="CShells.AspNetCore"/>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi"/>
@@ -6,6 +9,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../AssemblyPlatform.Data/AssemblyPlatform.Data.csproj"/>
+    <ProjectReference Include="../Modules/AssemblyPlatform.Agents/AssemblyPlatform.Agents.csproj"/>
     <ProjectReference Include="../Modules/AssemblyPlatform.Authority/AssemblyPlatform.Authority.csproj"/>
     <ProjectReference Include="../Modules/AssemblyPlatform.Organizations/AssemblyPlatform.Organizations.csproj"/>
     <ProjectReference Include="../Modules/AssemblyPlatform.Work/AssemblyPlatform.Work.csproj"/>

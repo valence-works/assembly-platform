@@ -211,7 +211,12 @@ public sealed class LimitTests(PlatformFixture platform) : IClassFixture<Platfor
             .Where(stored => stored.Id == session.Id)
             .ExecuteUpdateAsync(set => set.SetProperty(
                 stored => stored.LastActiveAt, DateTimeOffset.UtcNow - CheckOnWork.QuietAfter)));
-        await CheckAsync(team);
+
+        // The background worker finds it, within a few seconds.
+        while ((await team.WaitForSessionAsync("Build", number)).State == "Active")
+        {
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
     }
 
     /// <summary>Runs the periodic checks now instead of waiting for the background worker.</summary>

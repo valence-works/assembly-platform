@@ -1,3 +1,5 @@
+using AssemblyPlatform.Agents;
+using AssemblyPlatform.Organizations.Contracts;
 using AssemblyPlatform.Work.Contracts;
 
 namespace AssemblyPlatform.IntegrationTests;
@@ -139,6 +141,21 @@ public sealed class BriefingTests(PlatformFixture platform) : IClassFixture<Plat
 
         Assert.Equal(
             new BriefedQuestion("Which columns?", null), Assert.Single((await FindAsync(team, planning)).Questions));
+    }
+
+    [Fact]
+    public async Task Instructions_do_not_say_where_the_code_comes_from()
+    {
+        var team = await TestTeam.CreateLedAsync(platform, rules: null, "Plan");
+        var planning = await team.WaitForSessionAsync("Plan");
+        var briefing = await FindAsync(team, planning);
+        var repository = new ProjectRepository(Guid.NewGuid(), "https://git.example/harbor/invoices");
+
+        var instructions = Instructions.Write(
+            briefing, new("Ada", "Lead", "Plan well.", null), [], new Dictionary<string, ProjectRepository> { ["."] = repository });
+
+        Assert.Contains(repository.Id.ToString(), instructions, StringComparison.Ordinal);
+        Assert.DoesNotContain("git.example", instructions, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -5,7 +5,7 @@ namespace AssemblyPlatform.Host;
 /// <summary>Runs every module's periodic checks. When one fails, all are tried again next time.</summary>
 internal sealed partial class PeriodicChecks(PlatformShell shell, ILogger<PeriodicChecks> logger) : BackgroundService
 {
-    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(2);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
