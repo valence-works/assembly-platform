@@ -121,6 +121,7 @@ internal sealed class SourceCode(IOptions<AgentSettings> settings)
         {
             await Git.RunAsync(
                 copy, ["fetch", "--quiet", "--prune", "origin", "+refs/heads/*:refs/heads/*"], cancellationToken);
+            await FollowDefaultBranchAsync(copy, cancellationToken);
             return;
         }
 
@@ -128,6 +129,17 @@ internal sealed class SourceCode(IOptions<AgentSettings> settings)
         await Git.RunAsync(
             Path.GetDirectoryName(copy)!, ["clone", "--quiet", "--bare", repository.Url, unfinished], cancellationToken);
         Directory.Move(unfinished, copy);
+    }
+
+    /// <summary>Fetching does not notice a renamed default branch, and the copy would then look empty.</summary>
+    private static async Task FollowDefaultBranchAsync(string copy, CancellationToken cancellationToken)
+    {
+        const string start = "ref: ";
+        var head = await Git.RunAsync(copy, ["ls-remote", "--symref", "origin", "HEAD"], cancellationToken);
+        if (head.StartsWith(start, StringComparison.Ordinal))
+        {
+            await Git.RunAsync(copy, ["symbolic-ref", "HEAD", head[start.Length..head.IndexOf('\t')]], cancellationToken);
+        }
     }
 
     /// <summary>Clears what an interrupted attempt left behind.</summary>

@@ -67,6 +67,19 @@ public sealed class SourceCodeTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_default_branch_can_get_another_name()
+    {
+        await CopyAsync("earlier");
+        await TestGit.RunAsync(Origin, "branch", "--move", "main", "trunk");
+
+        var workspace = await CopyAsync("later");
+
+        Assert.True(File.Exists(Path.Combine(workspace, "first")));
+        await TestGit.RunAsync(workspace, "checkout", "--quiet", "--orphan", "unrelated");
+        Assert.NotNull(await KeepAsync(workspace, await CommitAsync(workspace, "unrelated")));
+    }
+
+    [Fact]
     public async Task A_version_has_to_exist_and_to_build_on_what_was_approved()
     {
         var first = await CopyAsync("first");
