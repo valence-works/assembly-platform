@@ -140,7 +140,7 @@ internal sealed class GitHub(IOptions<GitHubSettings> settings) : IDisposable
         throw new RepositoryException(response.StatusCode switch
         {
             HttpStatusCode.Moved or HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect =>
-                "This repository moved on GitHub. Add it to the project again under its new address.",
+                "This repository moved on GitHub. Change its address in the project.",
             HttpStatusCode.Unauthorized => "GitHub no longer accepts Assembly's token.",
             HttpStatusCode.NotFound => "GitHub does not know this repository, or Assembly's token has no access to it.",
             _ => $"GitHub answered: {await ReadMessageAsync(response, cancellationToken)}",
@@ -156,7 +156,7 @@ internal sealed class GitHub(IOptions<GitHubSettings> settings) : IDisposable
         catch (Exception exception) when (exception is HttpRequestException
             || (exception is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            throw new RepositoryException("GitHub cannot be reached. Assembly keeps trying.");
+            throw new RepositoryException("GitHub cannot be reached. Assembly keeps trying.", mayPass: true);
         }
     }
 

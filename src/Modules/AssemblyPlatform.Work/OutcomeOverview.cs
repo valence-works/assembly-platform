@@ -83,7 +83,7 @@ internal sealed class OutcomeOverview(WorkDbContext database)
             outcome.State,
             FounderCalls.Find(outcome, question is not null),
             question,
-            tasks.ConvertAll(task => new TaskSummary(task.Id, task.Title, task.FindState(tasks), task.AgentId)),
+            tasks.ConvertAll(task => new TaskSummary(task.Id, task.Title, task.FindState(outcome, tasks), task.AgentId)),
             outcome.PlanNumber,
             outcome.ResultCommit,
             outcome.RepositoryId,

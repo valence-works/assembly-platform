@@ -39,13 +39,11 @@ internal static class FounderCalls
         };
     }
 
-    private static FounderCall? FindForResult(Outcome outcome)
-    {
-        // Assembly merges this one without asking, unless there is nothing it could merge with.
-        var mergesItself = outcome.Rules.Merging == Merging.AfterReview
-            && outcome.Delivery is not { Commit: not null, PullRequestNumber: null };
-        return mergesItself ? FindForMerging(outcome) : FounderCall.JudgeResult;
-    }
+    /// <summary>Assembly may merge without asking, unless there is nothing it could merge with.</summary>
+    private static FounderCall? FindForResult(Outcome outcome) =>
+        outcome.Rules.Merging == Merging.AfterReview && !IsWithoutPullRequest(outcome)
+            ? FindForMerging(outcome)
+            : FounderCall.JudgeResult;
 
     private static FounderCall? FindForMerging(Outcome outcome)
     {
@@ -54,8 +52,12 @@ internal static class FounderCalls
             return FounderCall.SolveDelivery;
         }
 
-        return outcome.Rules.Merging == Merging.ByFounder || outcome.Delivery is { Commit: not null, PullRequestNumber: null }
-            ? FounderCall.MergeResult
-            : null;
+        var isThere = outcome.Delivery is not null && outcome.Delivery.Commit == outcome.ResultCommit;
+        var isForFounder = outcome.Rules.Merging == Merging.ByFounder || IsWithoutPullRequest(outcome);
+        return isThere && isForFounder ? FounderCall.MergeResult : null;
     }
+
+    /// <summary>Whether the result is in a repository that is not on GitHub.</summary>
+    private static bool IsWithoutPullRequest(Outcome outcome) =>
+        outcome.Delivery is { Commit: not null, PullRequestNumber: null };
 }

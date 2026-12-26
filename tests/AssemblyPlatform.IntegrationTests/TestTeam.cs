@@ -198,6 +198,10 @@ internal sealed class TestTeam
     public Task<List<HistoryView>> ListConversationAsync() =>
         GetAsync<HistoryView>($"{Root}/projects/{Organization}/conversation");
 
+    /// <summary>Gives the only repository another address.</summary>
+    public async Task MoveRepositoryAsync(string url) =>
+        await PutAsync($"{Root}/repositories/{Assert.Single(await ListRepositoriesAsync()).Id}/url", new { url });
+
     /// <param name="agent">Leads the organization's first team, which shares its id.</param>
     public Task PickLeadAsync(Guid agent) => PutAsync($"{Root}/teams/{Organization}/lead", new { agentId = agent });
 

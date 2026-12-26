@@ -74,6 +74,9 @@ internal sealed class Outcome
     {
         State = OutcomeState.Ready;
         ResultCommit = commit;
+
+        // What stood in the way of an earlier version says nothing about this one.
+        Delivery = Delivery is null ? null : Delivery with { Problem = null, MayPass = false };
     }
 
     /// <summary>

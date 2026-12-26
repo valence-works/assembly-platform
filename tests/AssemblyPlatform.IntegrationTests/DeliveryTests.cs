@@ -13,7 +13,8 @@ public sealed class DeliveryTests(GitHubFixture platform) : IClassFixture<GitHub
 
         (await team.AcceptAsync()).EnsureSuccessStatusCode();
         await WaitForLooksAsync(pull);
-        Assert.Equal("Open", (await team.GetOutcomeAsync()).Delivery?.State);
+        var accepted = await team.GetOutcomeAsync();
+        Assert.Equal(("Open", "MergeResult"), (accepted.Delivery?.State, accepted.NeedsYou));
         await platform.GitHub.MergeAsync(pull);
 
         await team.WaitForOutcomeAsync(outcome => outcome.Delivery?.State == "Merged");
@@ -112,6 +113,36 @@ public sealed class DeliveryTests(GitHubFixture platform) : IClassFixture<GitHub
         var held = await team.WaitForOutcomeAsync(outcome => outcome.Delivery?.Problem is not null);
         Assert.StartsWith("Somebody changed the branch", held.Delivery?.Problem, StringComparison.Ordinal);
         Assert.False(pull.IsMerged);
+        Assert.Equal("SolveDelivery", held.NeedsYou);
+    }
+
+    [Fact]
+    public async Task A_moved_repository_does_not_confuse_two_pull_requests()
+    {
+        var (stranger, merged) = await FinishAsync("ByFounder");
+        await platform.GitHub.MergeAsync(merged);
+        var (team, pull) = await FinishAsync("ByFounder");
+        Assert.Equal(merged.Number, pull.Number);
+
+        await team.MoveRepositoryAsync(Assert.Single(await stranger.ListRepositoriesAsync()).Url);
+
+        var moved = await team.WaitForOutcomeAsync(outcome =>
+            outcome.Delivery is { Problem: null, PullRequestUrl: { } url } && platform.GitHub.Find(url) != pull);
+        Assert.Equal("Ready", moved.State);
+        Assert.Equal("Open", moved.Delivery?.State);
+        Assert.NotEqual(merged, platform.GitHub.Find(moved.Delivery!.PullRequestUrl!));
+    }
+
+    [Fact]
+    public async Task A_renamed_repository_keeps_its_pull_request()
+    {
+        var (team, pull) = await FinishAsync("ByFounder");
+
+        await team.MoveRepositoryAsync(platform.GitHub.Rename(pull));
+
+        var found = await team.WaitForOutcomeAsync(outcome => outcome.Delivery is { Problem: null } delivery
+            && delivery.PullRequestUrl?.Contains("-renamed", StringComparison.Ordinal) == true);
+        Assert.Equal(pull, platform.GitHub.Find(found.Delivery!.PullRequestUrl!));
     }
 
     [Fact]

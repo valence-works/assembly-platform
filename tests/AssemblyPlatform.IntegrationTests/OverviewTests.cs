@@ -32,7 +32,7 @@ public sealed class OverviewTests(PlatformFixture platform) : IClassFixture<Plat
     }
 
     [Fact]
-    public async Task The_founder_is_called_for_a_plan_a_question_a_result_and_merging()
+    public async Task The_founder_is_called_for_a_question_a_plan_and_a_result()
     {
         var team = await TestTeam.CreateLedAsync(platform, null, "Plan", "Assign", "AskFounder");
         Assert.Null((await team.GetOutcomeAsync()).NeedsYou);
@@ -51,9 +51,6 @@ public sealed class OverviewTests(PlatformFixture platform) : IClassFixture<Plat
         (await team.DecideAsync(Guid.NewGuid(), "ApprovePlan")).EnsureSuccessStatusCode();
         await team.FinishOnlyTaskAsync(FirstCommit);
         Assert.Equal("JudgeResult", (await team.GetOutcomeAsync()).NeedsYou);
-
-        (await team.AcceptAsync()).EnsureSuccessStatusCode();
-        Assert.Equal("MergeResult", (await team.GetOutcomeAsync()).NeedsYou);
     }
 
     [Fact]

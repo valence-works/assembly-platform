@@ -74,7 +74,7 @@ internal static class ProjectEndpoints
 
     /// <summary>
     /// Another team may take over a project. Agents of the earlier team can no longer act on its outcomes, so
-    /// for tasks they still have, the founder is asked who goes on.
+    /// a task they still have fails until it goes to somebody else, as the rule for stuck agents says.
     /// </summary>
     private static async Task<Results<NoContent, NotFound, ValidationProblem>> ChangeAsync(
         [AsParameters] MemberAddress address,

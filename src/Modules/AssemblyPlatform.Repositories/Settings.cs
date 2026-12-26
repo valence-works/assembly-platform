@@ -13,7 +13,8 @@ internal sealed class RepositorySettings
     /// checks to start before merging.</summary>
     public TimeSpan CheckInterval { get; init; } = TimeSpan.FromMinutes(1);
 
-    /// <summary>How long GitHub may refuse to merge before the founder is asked to look.</summary>
+    /// <summary>How long after its last change a pull request may wait for its checks before the founder is
+    /// asked to look.</summary>
     public TimeSpan CheckPatience { get; init; } = TimeSpan.FromHours(1);
 }
 

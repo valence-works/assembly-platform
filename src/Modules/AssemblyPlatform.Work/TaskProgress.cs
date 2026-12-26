@@ -18,12 +18,18 @@ internal sealed record TaskProgress(
         tasks.FirstOrDefault(task => task.Newest != SubmissionState.Approved);
 
     /// <summary>Says where this task is.</summary>
-    /// <param name="tasks">All tasks of its outcome, in order.</param>
-    public TaskState FindState(IEnumerable<TaskProgress> tasks)
+    /// <param name="outcome">Its outcome.</param>
+    /// <param name="tasks">All tasks of that outcome, in order.</param>
+    public TaskState FindState(Outcome outcome, IEnumerable<TaskProgress> tasks)
     {
         if (Newest == SubmissionState.Approved)
         {
             return TaskState.Passed;
+        }
+
+        if (outcome.IsClosed)
+        {
+            return TaskState.Stopped;
         }
 
         if (AgentId is null || FindCurrent(tasks) != this)
@@ -48,4 +54,7 @@ internal enum TaskState
     InReview,
     BeingFixed,
     Passed,
+
+    /// <summary>The founder closed the outcome first.</summary>
+    Stopped,
 }
