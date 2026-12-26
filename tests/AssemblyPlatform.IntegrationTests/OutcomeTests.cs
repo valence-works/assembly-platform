@@ -7,7 +7,7 @@ public sealed class OutcomeTests(PlatformFixture platform) : IClassFixture<Platf
 {
     private static readonly TimeSpan WorkerDeadline = TimeSpan.FromSeconds(15);
 
-    private readonly HttpClient client = platform.CreateClient();
+    private readonly HttpClient client = platform.CreateFounder();
 
     [Fact]
     public async Task The_worker_hands_a_stated_outcome_to_the_lead()

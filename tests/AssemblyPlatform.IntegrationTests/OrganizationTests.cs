@@ -5,7 +5,7 @@ namespace AssemblyPlatform.IntegrationTests;
 
 public sealed class OrganizationTests(PlatformFixture platform) : IClassFixture<PlatformFixture>
 {
-    private readonly HttpClient client = platform.CreateClient();
+    private readonly HttpClient client = platform.CreateFounder();
 
     [Fact]
     public async Task Repeating_a_create_request_makes_one_organization()

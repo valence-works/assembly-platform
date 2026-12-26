@@ -8,7 +8,7 @@ public sealed class TeamTests(PlatformFixture platform) : IClassFixture<Platform
 {
     private const string RoleInstructions = "Build what the task asks for.";
 
-    private readonly HttpClient client = platform.CreateClient();
+    private readonly HttpClient client = platform.CreateFounder();
 
     [Fact]
     public async Task Several_agents_can_fill_a_role_the_founder_defined()

@@ -108,7 +108,7 @@ public sealed class AgentTests(AgentFixture platform) : IClassFixture<AgentFixtu
     [Fact]
     public async Task Nobody_acts_without_the_key_of_a_running_agent()
     {
-        using var client = platform.CreateClient();
+        using var client = platform.CreateFounder();
         client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         client.DefaultRequestHeaders.Accept.ParseAdd("text/event-stream");
         client.DefaultRequestHeaders.Authorization = new("Bearer", "guess");

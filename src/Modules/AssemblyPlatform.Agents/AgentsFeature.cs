@@ -29,6 +29,8 @@ public sealed class AgentsFeature : IWebShellFeature
     public void MapEndpoints(IEndpointRouteBuilder endpoints, IHostEnvironment? environment)
     {
         ProgramEndpoints.Map(endpoints);
-        endpoints.MapMcp(AssemblyTools.Path);
+
+        // Agents do not sign in like the founder. Each brings the key of its session.
+        endpoints.MapMcp(AssemblyTools.Path).AllowAnonymous();
     }
 }

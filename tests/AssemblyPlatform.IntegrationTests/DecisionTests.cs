@@ -81,7 +81,7 @@ public sealed class DecisionTests(PlatformFixture platform) : IClassFixture<Plat
     public async Task Another_organization_sees_no_decisions_and_cannot_decide()
     {
         var team = (await FinishWorkAsync()).Team;
-        using var client = platform.CreateClient();
+        using var client = platform.CreateFounder();
         var decisions = $"api/organizations/{Guid.NewGuid()}/outcomes/{team.Outcome}/decisions";
 
         var listed = await client.GetStringAsync(decisions, TestContext.Current.CancellationToken);

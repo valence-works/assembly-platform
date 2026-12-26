@@ -25,6 +25,10 @@ public sealed class AgentFixture : PlatformFixture
         return new Uri(path).AbsoluteUri;
     }
 
+    /// <summary>The factory's own client ignores that it should not follow a redirect once there is a real port.</summary>
+    public override HttpClient CreateStranger() =>
+        new(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = ClientOptions.BaseAddress };
+
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();

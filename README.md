@@ -5,7 +5,7 @@ agents plans it, builds it and reviews it, coming to you only for decisions that
 
 **Early development.** Agents of any vendor plan, build and review an outcome by themselves, in their own copy
 of your code, and Assembly opens the pull request. So far you follow them through the API, because the screens are
-not there yet. There is no sign-in either, so only run it on your own machine.
+not there yet.
 
 ## Run it
 
@@ -20,11 +20,22 @@ dotnet run --project src/AssemblyPlatform.Host -- migrate
 dotnet run --project src/AssemblyPlatform.Host
 ```
 
-Then open <http://localhost:5080>. To let agents work, [set them up](docs/agents.md) and
-[connect GitHub](docs/github.md), or run `scripts/run-simulated.sh` to look around without an account. For front-end work, also run `npm --prefix src/web run dev`.
+Then open the sign-in link that it prints. Every start has a new key, unless you
+[set one](#keep-one-key). To let agents work, [set them up](docs/agents.md) and
+[connect GitHub](docs/github.md), or run `scripts/run-simulated.sh` to look around without an account.
+For front-end work, also run `npm --prefix src/web run dev`.
 
 `scripts/check.sh` runs what a pull request must pass. Tests create and drop their own databases.
 Set `ASSEMBLY_TEST_SERVER` to use a server other than `localhost`.
+
+### Keep one key
+
+```bash
+dotnet user-secrets set SignIn:Key "$(openssl rand -hex 32)" --project src/AssemblyPlatform.Host
+```
+
+Open `http://localhost:5080` and paste it once. Elsewhere than on your own machine, set the environment variable
+`SignIn__Key`. [This is what the key protects](docs/decisions/0007-one-founder-signs-in-with-a-key.md).
 
 ## Find your way around
 

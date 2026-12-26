@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { createOrganization, listOrganizations } from "./api/client";
+import { createOrganization, listOrganizations, SignedOutError } from "./api/client";
 import { OrganizationPicker } from "./OrganizationPicker";
 import { Outcomes } from "./Outcomes";
+import { SignIn } from "./SignIn";
 import { SubmitForm } from "./SubmitForm";
 
 const organizationsKey = ["organizations"];
@@ -10,10 +11,14 @@ const organizationsKey = ["organizations"];
 export function App() {
   const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useState<string>();
-  const { data: organizations = [], isError } = useQuery({
+  const { data: organizations = [], error } = useQuery({
     queryKey: organizationsKey,
     queryFn: listOrganizations,
   });
+  if (error instanceof SignedOutError) {
+    return <SignIn />;
+  }
+
   const selected = organizations.find(({ id }) => id === selectedId) ?? organizations[0];
 
   const create = async (id: string, name: string) => {
@@ -25,7 +30,7 @@ export function App() {
   return (
     <main>
       <h1>Assembly</h1>
-      {isError && <p role="alert">Your organizations could not be loaded.</p>}
+      {error && <p role="alert">Your organizations could not be loaded.</p>}
       <OrganizationPicker
         organizations={organizations}
         selectedId={selected?.id}

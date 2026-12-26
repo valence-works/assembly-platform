@@ -457,6 +457,12 @@
           "AssemblyPlatform.Organizations.Contracts": "[1.0.0, )"
         }
       },
+      "assemblyplatform.signin": {
+        "type": "Project",
+        "dependencies": {
+          "CShells.AspNetCore.Abstractions": "[0.0.36, )"
+        }
+      },
       "assemblyplatform.work": {
         "type": "Project",
         "dependencies": {
