@@ -1,5 +1,6 @@
 using AssemblyPlatform.Data;
 using AssemblyPlatform.Organizations.Contracts;
+using AssemblyPlatform.Work.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -19,6 +20,7 @@ internal sealed record OutcomeResponse(
     Guid? RepositoryId,
     Wait? Wait,
     Obstacle? Obstacle,
+    Delivery? Delivery,
     decimal PlanningCap,
     decimal PlanningSpent,
     decimal Spent,
@@ -52,6 +54,7 @@ internal static class OutcomeEndpoints
                 outcome.RepositoryId,
                 outcome.Wait,
                 outcome.Obstacle,
+                outcome.Delivery,
                 outcome.PlanningCap,
                 database.Sessions.Where(s => s.OutcomeId == outcome.Id && s.TaskId == null).Sum(s => s.Spent),
                 database.Sessions.Where(s => s.OutcomeId == outcome.Id).Sum(s => s.Spent),

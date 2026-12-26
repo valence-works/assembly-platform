@@ -253,6 +253,12 @@ namespace AssemblyPlatform.Work.Migrations
                                 .HasColumnType("numeric(12,4)")
                                 .HasColumnName("rules_lead_may_raise_cap_to");
 
+                            b1.Property<string>("Merging")
+                                .IsRequired()
+                                .HasMaxLength(50)
+                                .HasColumnType("character varying(50)")
+                                .HasColumnName("rules_merging");
+
                             b1.Property<decimal>("SpendingCap")
                                 .HasPrecision(12, 4)
                                 .HasColumnType("numeric(12,4)")
@@ -282,6 +288,10 @@ namespace AssemblyPlatform.Work.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("MergedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("merged_at");
 
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid")
@@ -333,6 +343,40 @@ namespace AssemblyPlatform.Work.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Delivery", "AssemblyPlatform.Work.Outcome.Delivery#Delivery", b1 =>
+                        {
+                            b1.Property<string>("Branch")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("delivery_branch");
+
+                            b1.Property<string>("Commit")
+                                .HasMaxLength(40)
+                                .HasColumnType("character varying(40)")
+                                .HasColumnName("delivery_commit");
+
+                            b1.Property<string>("Problem")
+                                .HasMaxLength(1000)
+                                .HasColumnType("character varying(1000)")
+                                .HasColumnName("delivery_problem");
+
+                            b1.Property<int?>("PullRequestNumber")
+                                .HasColumnType("integer")
+                                .HasColumnName("delivery_pull_request_number");
+
+                            b1.Property<string>("PullRequestUrl")
+                                .HasMaxLength(500)
+                                .HasColumnType("character varying(500)")
+                                .HasColumnName("delivery_pull_request_url");
+
+                            b1.Property<string>("State")
+                                .IsRequired()
+                                .HasMaxLength(50)
+                                .HasColumnType("character varying(50)")
+                                .HasColumnName("delivery_state");
+                        });
+
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Obstacle", "AssemblyPlatform.Work.Outcome.Obstacle#Obstacle", b1 =>
                         {
                             b1.Property<string>("Kind")
@@ -359,6 +403,12 @@ namespace AssemblyPlatform.Work.Migrations
                                 .HasPrecision(12, 4)
                                 .HasColumnType("numeric(12,4)")
                                 .HasColumnName("rules_lead_may_raise_cap_to");
+
+                            b1.Property<string>("Merging")
+                                .IsRequired()
+                                .HasMaxLength(50)
+                                .HasColumnType("character varying(50)")
+                                .HasColumnName("rules_merging");
 
                             b1.Property<decimal>("SpendingCap")
                                 .HasPrecision(12, 4)

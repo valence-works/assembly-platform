@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 
-namespace AssemblyPlatform.Agents;
+namespace AssemblyPlatform.Repositories;
 
 /// <param name="ExitCode">Zero when the command succeeded.</param>
 /// <param name="Output">What it printed.</param>
@@ -17,12 +17,16 @@ internal static class Git
     private static readonly TimeSpan TimeLimit = TimeSpan.FromMinutes(10);
 
     /// <summary>Runs a git command that has to succeed, and returns what it printed.</summary>
-    public static async Task<string> RunAsync(string folder, string[] arguments, CancellationToken cancellationToken)
+    public static async Task<string> RunAsync(
+        string folder,
+        string[] arguments,
+        CancellationToken cancellationToken,
+        Dictionary<string, string>? environment = null)
     {
-        var result = await TryRunAsync(folder, arguments, cancellationToken);
+        var result = await TryRunAsync(folder, arguments, cancellationToken, environment);
         return result.Succeeded
             ? result.Output.Trim()
-            : throw new InvalidOperationException($"git {arguments[0]} failed: {result.Error.Trim()}");
+            : throw new RepositoryException($"Git could not {arguments[0]}: {result.Error.Trim()}");
     }
 
     [SuppressMessage(
@@ -32,7 +36,8 @@ internal static class Git
     public static async Task<GitResult> TryRunAsync(
         string folder,
         string[] arguments,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Dictionary<string, string>? environment = null)
     {
         using var process = new Process
         {
@@ -44,6 +49,11 @@ internal static class Git
                 Environment = { ["GIT_TERMINAL_PROMPT"] = "0" },
             },
         };
+        foreach (var (name, value) in environment ?? [])
+        {
+            process.StartInfo.Environment[name] = value;
+        }
+
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(TimeLimit);
         process.Start();
@@ -59,7 +69,8 @@ internal static class Git
         {
             process.Kill(entireProcessTree: true);
             cancellationToken.ThrowIfCancellationRequested();
-            throw new TimeoutException($"git {arguments[0]} took longer than {TimeLimit.TotalMinutes} minutes.");
+            throw new RepositoryException(
+                $"Git gave up on {arguments[0]}, which took longer than {TimeLimit.TotalMinutes} minutes.");
         }
     }
 }

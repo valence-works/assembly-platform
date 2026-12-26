@@ -1,3 +1,5 @@
+using AssemblyPlatform.Work.Contracts;
+
 namespace AssemblyPlatform.Work;
 
 /// <summary>What the founder asked an organization to achieve, in the founder's own words.</summary>
@@ -31,6 +33,12 @@ internal sealed class Outcome
 
     /// <summary>What keeps this outcome from moving, for the founder to solve. Null when nothing does.</summary>
     public Obstacle? Obstacle { get; set; }
+
+    /// <summary>How far the result is on its way into the repository. Null until it is sent there.</summary>
+    public Delivery? Delivery { get; private set; }
+
+    /// <summary>When the result became part of the repository, so that later work builds on it.</summary>
+    public DateTimeOffset? MergedAt { get; private set; }
 
     public bool IsClosed => State is OutcomeState.Accepted or OutcomeState.Rejected;
 
@@ -66,6 +74,21 @@ internal sealed class Outcome
     {
         State = OutcomeState.Ready;
         ResultCommit = commit;
+    }
+
+    /// <summary>
+    /// A result that is merged is accepted, also when the founder did so on GitHub without a word here. When the
+    /// founder asked for changes in the meantime, the next version still has to get there.
+    /// </summary>
+    public void Deliver(Delivery delivery)
+    {
+        var isWanted = IsClosed || State == OutcomeState.Ready;
+        Delivery = isWanted ? delivery : delivery with { State = DeliveryState.Open };
+        if (Delivery.State == DeliveryState.Merged)
+        {
+            MergedAt ??= DateTimeOffset.UtcNow;
+            State = IsClosed ? State : OutcomeState.Accepted;
+        }
     }
 
     /// <summary>Whether this decision answers a plan or a result, instead of changing how the work goes.</summary>

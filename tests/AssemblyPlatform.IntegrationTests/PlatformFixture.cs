@@ -11,8 +11,12 @@ namespace AssemblyPlatform.IntegrationTests;
 public class PlatformFixture : WebApplicationFactory<PlatformShell>, IAsyncLifetime
 {
     private readonly TestDatabase database = new();
+    private readonly DirectoryInfo copies = Directory.CreateTempSubdirectory("assembly-copies-");
 
-    public async ValueTask InitializeAsync()
+    /// <summary>Where Assembly keeps its own copies of repositories.</summary>
+    public string Copies => copies.FullName;
+
+    public virtual async ValueTask InitializeAsync()
     {
         await database.CreateAsync();
         await using var scope = await Services.GetRequiredService<PlatformShell>().BeginScopeAsync(default);
@@ -26,14 +30,16 @@ public class PlatformFixture : WebApplicationFactory<PlatformShell>, IAsyncLifet
     {
         await base.DisposeAsync();
         await database.DisposeAsync();
+        copies.Delete(recursive: true);
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>Forgets what a developer's environment says about agents, for the reason below.</summary>
+    /// <summary>Forgets what a developer's environment says about agents and GitHub, for the reason below.</summary>
     static PlatformFixture()
     {
         foreach (var name in Environment.GetEnvironmentVariables().Keys.Cast<string>()
-            .Where(name => name.StartsWith("Agents__", StringComparison.OrdinalIgnoreCase)))
+            .Where(name => name.StartsWith("Agents__", StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith("GitHub__", StringComparison.OrdinalIgnoreCase)))
         {
             Environment.SetEnvironmentVariable(name, null);
         }
@@ -43,5 +49,6 @@ public class PlatformFixture : WebApplicationFactory<PlatformShell>, IAsyncLifet
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
         builder
             .UseEnvironment("Testing")
-            .UseSetting("ConnectionStrings:Assembly", database.ConnectionString);
+            .UseSetting("ConnectionStrings:Assembly", database.ConnectionString)
+            .UseSetting("Repositories:Folder", copies.FullName);
 }

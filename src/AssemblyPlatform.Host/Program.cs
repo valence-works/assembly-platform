@@ -4,6 +4,7 @@ using AssemblyPlatform.Authority;
 using AssemblyPlatform.Data;
 using AssemblyPlatform.Host;
 using AssemblyPlatform.Organizations;
+using AssemblyPlatform.Repositories;
 using AssemblyPlatform.Work;
 using CShells.AspNetCore.Extensions;
 using CShells.DependencyInjection;
@@ -32,9 +33,10 @@ builder.AddShells(shells =>
         typeof(OrganizationsFeature).Assembly,
         typeof(AuthorityFeature).Assembly,
         typeof(WorkFeature).Assembly,
+        typeof(RepositoriesFeature).Assembly,
         typeof(AgentsFeature).Assembly);
     shells.AddShell(PlatformShell.Name, shell => shell
-        .WithFeatures("Organizations", "Authority", "Work", "Agents")
+        .WithFeatures("Organizations", "Authority", "Work", "Repositories", "Agents")
         .WithConfiguration("WebRouting:Path", ""));
 });
 if (command is null)

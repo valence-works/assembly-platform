@@ -28,7 +28,7 @@ public sealed class PlacementTests(PlatformFixture platform) : IClassFixture<Pla
     }
 
     [Fact]
-    public async Task An_outcome_starts_once_the_one_it_waits_for_is_done()
+    public async Task An_outcome_starts_once_the_one_it_waits_for_is_merged()
     {
         var team = await CreateLedTeamAsync();
         var second = await team.StateAnotherOutcomeAsync();
@@ -40,6 +40,15 @@ public sealed class PlacementTests(PlatformFixture platform) : IClassFixture<Pla
             new WaitView(team.Outcome, "Both change the export page."), (await second.GetOutcomeAsync()).Wait);
 
         await FinishAsync(team);
+        await team.WaitForWorkerAsync();
+        await second.WaitForWorkerAsync();
+        Assert.DoesNotContain(await second.ListSessionsAsync(), session => session.Purpose == "Assign");
+        await team.UseAsync<IDeliveries, bool>(async deliveries =>
+        {
+            await deliveries.RecordAsync(
+                team.Outcome, new Delivery("result", Commit, null, null, DeliveryState.Merged, null), default);
+            return true;
+        });
 
         await second.WaitForSessionAsync("Assign");
     }
@@ -85,7 +94,7 @@ public sealed class PlacementTests(PlatformFixture platform) : IClassFixture<Pla
         var first = await team.AddRepositoryAsync();
         var second = await team.AddRepositoryAsync();
         await PlanAsync(team, new(OneTask, first));
-        await FinishOnlyTaskAsync(team);
+        await team.FinishOnlyTaskAsync(Commit);
         await team.DecideAsync(Guid.NewGuid(), "AskForChanges", "Show progress.", Commit);
 
         var moved = await PlanAsync(team, new(OneTask, second));
@@ -123,17 +132,7 @@ public sealed class PlacementTests(PlatformFixture platform) : IClassFixture<Pla
     private static async Task FinishAsync(TestTeam team)
     {
         await PlanAsync(team, new(OneTask));
-        await FinishOnlyTaskAsync(team);
+        await team.FinishOnlyTaskAsync(Commit);
         (await team.DecideAsync(Guid.NewGuid(), "Accept", commit: Commit)).EnsureSuccessStatusCode();
-    }
-
-    private static async Task FinishOnlyTaskAsync(TestTeam team)
-    {
-        var (_, builder) = await team.AddAgentAsync("Submit");
-        var (_, reviewer) = await team.AddAgentAsync("ReportFinding", "ApproveReview");
-        var work = new TaskInProgress(team, Assert.Single(await team.ListTasksAsync()).Id, builder, reviewer);
-        await work.TakeAsync();
-        await work.SubmitAsync(Commit);
-        await work.ApproveAsync(Commit);
     }
 }

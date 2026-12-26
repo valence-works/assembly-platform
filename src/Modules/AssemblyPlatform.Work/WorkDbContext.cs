@@ -57,6 +57,14 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
             obstacle.Property(o => o.Kind).HasConversion<string>().HasMaxLength(50));
         outcome.ComplexProperty(o => o.Wait, wait =>
             wait.Property(w => w.Reason).HasMaxLength(Wait.MaximumReasonLength));
+        outcome.ComplexProperty(o => o.Delivery, delivery =>
+        {
+            delivery.Property(d => d.Branch).HasMaxLength(100);
+            delivery.Property(d => d.Commit).HasMaxLength(Submission.CommitLength);
+            delivery.Property(d => d.State).HasConversion<string>().HasMaxLength(50);
+            delivery.Property(d => d.Problem).HasMaxLength(Deliveries.MaximumProblemLength);
+            delivery.Property(d => d.PullRequestUrl).HasMaxLength(500);
+        });
         outcome.Property(o => o.PlanningCap).HasPrecision(MoneyPrecision, MoneyScale);
 
         var settings = modelBuilder.Entity<OrganizationSettings>();
@@ -139,6 +147,7 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
     {
         rules.Property(r => r.StartOfWork).HasConversion<string>().HasMaxLength(50);
         rules.Property(r => r.StuckAgent).HasConversion<string>().HasMaxLength(50);
+        rules.Property(r => r.Merging).HasConversion<string>().HasMaxLength(50);
         rules.Property(r => r.SpendingCap).HasPrecision(MoneyPrecision, MoneyScale);
         rules.Property(r => r.LeadMayRaiseCapTo).HasPrecision(MoneyPrecision, MoneyScale);
     }

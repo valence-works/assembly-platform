@@ -8,7 +8,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace AssemblyPlatform.Agents;
 
-[ShellFeature("Agents", DependsOn = ["Organizations", "Work"])]
+[ShellFeature("Agents", DependsOn = ["Organizations", "Work", "Repositories"])]
 public sealed class AgentsFeature : IWebShellFeature
 {
     public void ConfigureServices(IServiceCollection services)
@@ -16,7 +16,6 @@ public sealed class AgentsFeature : IWebShellFeature
         services.AddOptions<AgentSettings>().BindConfiguration(AgentSettings.Section);
         services
             .AddHttpContextAccessor()
-            .AddSingleton<SourceCode>()
             .AddSingleton<Workspaces>()
             .AddSingleton<AgentRuns>()
             .AddScoped<Preparation>()

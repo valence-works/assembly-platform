@@ -15,17 +15,13 @@ public sealed class AgentFixture : PlatformFixture
 
     public AgentFixture() => UseKestrel(port);
 
-    public string Workspaces => Path.Combine(folder.FullName, "workspaces");
+    private string Workspaces => Path.Combine(folder.FullName, "workspaces");
 
     /// <summary>Makes a new repository with one commit, and returns its address.</summary>
     public async Task<string> CreateRepositoryAsync()
     {
-        var path = folder.CreateSubdirectory(Guid.NewGuid().ToString("N")).FullName;
-        await TestGit.RunAsync(path, "init", "--quiet", "--initial-branch=main");
-        await File.WriteAllTextAsync(Path.Combine(path, "README.md"), "Invoices");
-        await TestGit.RunAsync(path, "add", ".");
-        await TestGit.RunAsync(
-            path, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--quiet", "-m", "Start");
+        var path = Path.Combine(folder.FullName, Guid.NewGuid().ToString("N"));
+        await TestGit.CreateRepositoryAsync(path);
         return new Uri(path).AbsoluteUri;
     }
 
@@ -40,6 +36,7 @@ public sealed class AgentFixture : PlatformFixture
         base.ConfigureWebHost(builder);
         builder.UseSetting("Agents:AssemblyUrl", $"http://localhost:{port}");
         builder.UseSetting("Agents:WorkspaceFolder", Workspaces);
+        builder.UseSetting("Repositories:CheckInterval", "00:00:00");
         string[] programs = ["good", "crash-once", "idle", "never-stop", "cost 3", "missing"];
         for (var index = 0; index < programs.Length; index++)
         {

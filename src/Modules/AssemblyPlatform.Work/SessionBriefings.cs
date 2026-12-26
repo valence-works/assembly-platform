@@ -124,7 +124,7 @@ internal sealed class SessionBriefings(WorkDbContext database) : ISessionBriefin
         database.Outcomes
             .Where(other => other.ProjectId == outcome.ProjectId
                 && other.Id != outcome.Id
-                && other.State != OutcomeState.Accepted
+                && other.MergedAt == null
                 && other.State != OutcomeState.Rejected)
             .OrderBy(other => other.StatedAt)
             .Select(other => new BriefedOutcome(other.Id, other.Statement))

@@ -18,6 +18,8 @@ internal sealed record OutcomeRules
 
     public StuckAgent StuckAgent { get; init; } = StuckAgent.AskFounder;
 
+    public Merging Merging { get; init; } = Merging.ByFounder;
+
     /// <summary>Returns what is wrong with these rules, or null when they make sense.</summary>
     public string? FindProblem()
     {
@@ -48,4 +50,16 @@ internal enum StuckAgent
 
     /// <summary>The lead hands the task to an agent again, without asking the founder.</summary>
     LeadReplaces,
+}
+
+/// <summary>Who merges a result on GitHub. Agents never do.</summary>
+internal enum Merging
+{
+    ByFounder,
+
+    /// <summary>Assembly does, once the founder accepted the result.</summary>
+    OnAcceptance,
+
+    /// <summary>Assembly does, once the result passed its review. The founder is not asked.</summary>
+    AfterReview,
 }

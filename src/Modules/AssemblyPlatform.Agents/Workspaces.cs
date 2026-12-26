@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using AssemblyPlatform.Organizations.Contracts;
+using AssemblyPlatform.Repositories.Contracts;
 using AssemblyPlatform.Work.Contracts;
 using Microsoft.Extensions.Options;
 
@@ -21,7 +22,7 @@ internal sealed class Workspace(string folder, SemaphoreSlim gate) : IDisposable
 /// what the one before had not committed yet. Every other session gets its own, so a reviewer cannot touch
 /// what it reviews.
 /// </summary>
-internal sealed class Workspaces(IOptions<AgentSettings> settings, SourceCode sourceCode)
+internal sealed class Workspaces(IOptions<AgentSettings> settings, ISourceCode sourceCode)
 {
     private readonly ConcurrentDictionary<string, SemaphoreSlim> gates = new();
 

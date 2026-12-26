@@ -249,6 +249,12 @@
       "assemblyplatform.organizations.contracts": {
         "type": "Project"
       },
+      "assemblyplatform.repositories.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "AssemblyPlatform.Organizations.Contracts": "[1.0.0, )"
+        }
+      },
       "assemblyplatform.work.contracts": {
         "type": "Project"
       },

@@ -137,7 +137,7 @@ public sealed class AgentTests(AgentFixture platform) : IClassFixture<AgentFixtu
 
     private async Task<string> ReadResultAsync(OutcomeView outcome, string file) =>
         await TestGit.RunAsync(
-            Path.Combine(platform.Workspaces, "repositories", $"{outcome.RepositoryId}.git"),
+            Path.Combine(platform.Copies, $"{outcome.RepositoryId}.git"),
             "show",
             $"{outcome.ResultCommit}:{file}");
 }
