@@ -78,7 +78,8 @@ public sealed class LimitTests(PlatformFixture platform) : IClassFixture<Platfor
 
         Assert.Equal("This session has ended. Stop working.", (await SubmitAsync(team, building)).Refusal);
         Assert.False(await team.ReportAsync(building, 1));
-        Assert.Equal(1, Assert.Single(await team.ListTasksAsync()).Spent);
+        await team.EndSessionAsync(building, spent: 1.5m);
+        Assert.Equal(1.5m, Assert.Single(await team.ListTasksAsync()).Spent);
         await AssignAsync(team, building.TaskId!.Value, successor, number: 2);
         var next = await team.WaitForSessionAsync("Build", number: 2);
         Assert.Equal(successor, next.AgentId);

@@ -36,6 +36,11 @@ internal sealed class DecideOutcome(
                     return refusal;
                 }
 
+                if (decision.Kind is DecisionKind.ChangePlan or DecisionKind.AskForChanges)
+                {
+                    await interventions.ForgiveAsync(outcome, null, cancellationToken);
+                }
+
                 if (decision.Kind == DecisionKind.ChangePlan)
                 {
                     await DropProposedTasksAsync(outcome.Id, cancellationToken);

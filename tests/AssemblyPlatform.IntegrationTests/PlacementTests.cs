@@ -7,6 +7,7 @@ namespace AssemblyPlatform.IntegrationTests;
 /// <summary>Which repository an outcome changes, and which other outcome it waits for.</summary>
 public sealed class PlacementTests(PlatformFixture platform) : IClassFixture<PlatformFixture>
 {
+    private static readonly string Commit = new('a', 40);
     private static readonly PlannedTask[] OneTask = [new("Write the file", "The file opens in Excel")];
 
     [Fact]
@@ -77,11 +78,31 @@ public sealed class PlacementTests(PlatformFixture platform) : IClassFixture<Pla
         Assert.Equal("WaitingForPlan", (await team.GetOutcomeAsync()).State);
     }
 
+    [Fact]
+    public async Task Changes_stay_in_the_repository_of_the_finished_tasks()
+    {
+        var team = await CreateLedTeamAsync();
+        var first = await team.AddRepositoryAsync();
+        var second = await team.AddRepositoryAsync();
+        await PlanAsync(team, new(OneTask, first));
+        await FinishOnlyTaskAsync(team);
+        await team.DecideAsync(Guid.NewGuid(), "AskForChanges", "Show progress.", Commit);
+
+        var moved = await PlanAsync(team, new(OneTask, second));
+        var stayed = await PlanAsync(team, new(OneTask, first));
+
+        Assert.Equal("The finished tasks of this outcome are in another repository.", moved.Refusal);
+        Assert.True(stayed.Accepted, stayed.Refusal);
+    }
+
     [Theory]
     [InlineData("http://git.example/harbor")]
     [InlineData("https://user:secret@git.example/harbor")]
     [InlineData("https://git.example/harbor?token=secret")]
     [InlineData("ext::sh -c touch% /tmp/x")]
+    [InlineData("c:/harbor")]
+    [InlineData("file:c:/harbor")]
+    [InlineData("https://git.example/harbor\nnext")]
     [InlineData("--upload-pack=touch")]
     public async Task An_address_that_could_run_something_or_leak_a_secret_is_refused(string url)
     {
@@ -102,13 +123,17 @@ public sealed class PlacementTests(PlatformFixture platform) : IClassFixture<Pla
     private static async Task FinishAsync(TestTeam team)
     {
         await PlanAsync(team, new(OneTask));
+        await FinishOnlyTaskAsync(team);
+        (await team.DecideAsync(Guid.NewGuid(), "Accept", commit: Commit)).EnsureSuccessStatusCode();
+    }
+
+    private static async Task FinishOnlyTaskAsync(TestTeam team)
+    {
         var (_, builder) = await team.AddAgentAsync("Submit");
         var (_, reviewer) = await team.AddAgentAsync("ReportFinding", "ApproveReview");
         var work = new TaskInProgress(team, Assert.Single(await team.ListTasksAsync()).Id, builder, reviewer);
-        var commit = new string('a', 40);
         await work.TakeAsync();
-        await work.SubmitAsync(commit);
-        await work.ApproveAsync(commit);
-        (await team.DecideAsync(Guid.NewGuid(), "Accept", commit: commit)).EnsureSuccessStatusCode();
+        await work.SubmitAsync(Commit);
+        await work.ApproveAsync(Commit);
     }
 }

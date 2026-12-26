@@ -16,7 +16,7 @@ internal sealed class Interventions(WorkDbContext database)
         return decision.Kind switch
         {
             DecisionKind.RaiseCap => await RaiseCapAsync(outcome, decision.TaskId, decision.Cap, cancellationToken),
-            DecisionKind.TryAgain => await TryAgainAsync(outcome, null, cancellationToken),
+            DecisionKind.TryAgain => await ForgiveAsync(outcome, null, cancellationToken),
             DecisionKind.StopWaiting => StopWaiting(outcome),
             DecisionKind.ReplaceAgent => await ReplaceAgentAsync(outcome, decision.TaskId, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(decision), decision.Kind, null),
@@ -81,11 +81,11 @@ internal sealed class Interventions(WorkDbContext database)
             .Where(session => session.State == SessionState.Active)
             .ToListAsync(cancellationToken);
         working.ForEach(session => session.End(SessionState.Stopped, "Another agent takes over."));
-        return await TryAgainAsync(outcome, taskId, cancellationToken);
+        return await ForgiveAsync(outcome, taskId, cancellationToken);
     }
 
-    /// <summary>Forgets earlier failures, so the work is tried from the start again.</summary>
-    private async Task<string?> TryAgainAsync(Outcome outcome, Guid? taskId, CancellationToken cancellationToken)
+    /// <summary>Forgets earlier failures, of one task or of all, so the work gets its full number of tries again.</summary>
+    public async Task<string?> ForgiveAsync(Outcome outcome, Guid? taskId, CancellationToken cancellationToken)
     {
         var failed = await database.Sessions
             .Where(session => session.OutcomeId == outcome.Id && session.State == SessionState.Failed)

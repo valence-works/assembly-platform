@@ -34,7 +34,8 @@ public sealed class WorkFeature : IWebShellFeature
             .AddScoped<Interventions>()
             .AddScoped<ChangeSettings>()
             .AddScoped<IPeriodicCheck, CheckOnWork>()
-            .AddScoped<IQueueHandler, AdvanceOutcome>();
+            .AddScoped<IQueueHandler, AdvanceOutcome>()
+            .AddScoped<IQueueHandler, WakeWaiting>();
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints, IHostEnvironment? environment)
     {

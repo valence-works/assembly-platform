@@ -205,10 +205,10 @@ internal sealed class TestTeam
 
     public Task PauseAsync(bool isPaused) => PutAsync($"{Root}/pause", new { isPaused });
 
-    public Task EndSessionAsync(SessionView session, string? problem = null) =>
+    public Task EndSessionAsync(SessionView session, string? problem = null, decimal spent = 0) =>
         UseAsync<IAgentSessions, bool>(async sessions =>
         {
-            await sessions.EndAsync(session.Id, new SessionEnd(0, problem), default);
+            await sessions.EndAsync(session.Id, new SessionEnd(spent, problem), default);
             return true;
         });
 

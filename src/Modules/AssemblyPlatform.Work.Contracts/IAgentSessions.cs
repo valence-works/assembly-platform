@@ -10,7 +10,7 @@ public interface IAgentSessions
     Task<bool> ReportAsync(Guid sessionId, SessionReport report, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Ends a session and decides what happens next. Ending one that already ended changes nothing.
+    /// Ends a session and decides what happens next. For one that already ended only the cost still counts.
     /// </summary>
     Task EndAsync(Guid sessionId, SessionEnd ending, CancellationToken cancellationToken);
 }

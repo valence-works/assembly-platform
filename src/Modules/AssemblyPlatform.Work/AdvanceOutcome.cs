@@ -38,20 +38,7 @@ internal sealed class AdvanceOutcome(
         await database.SaveChangesAsync(cancellationToken);
         if (outcome.IsClosed)
         {
-            await WakeWaitingAsync(outcome, cancellationToken);
-        }
-    }
-
-    private async Task WakeWaitingAsync(Outcome outcome, CancellationToken cancellationToken)
-    {
-        var waiting = await database.Outcomes
-            .Where(other => other.Wait!.OutcomeId == outcome.Id && other.State == OutcomeState.InProgress)
-            .OrderBy(other => other.Id)
-            .Select(other => other.Id)
-            .ToListAsync(cancellationToken);
-        foreach (var outcomeId in waiting)
-        {
-            await queue.EnqueueAsync(StepKind, outcomeId, cancellationToken);
+            await queue.EnqueueAsync(WakeWaiting.StepKind, outcome.Id, cancellationToken);
         }
     }
 
