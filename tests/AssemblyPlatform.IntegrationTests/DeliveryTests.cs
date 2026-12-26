@@ -103,6 +103,58 @@ public sealed class DeliveryTests(GitHubFixture platform) : IClassFixture<GitHub
     }
 
     [Fact]
+    public async Task Merging_a_version_does_not_accept_a_newer_one_that_got_ready_meanwhile()
+    {
+        var (team, pull) = await FinishAsync("ByFounder");
+        var first = (await team.GetOutcomeAsync()).ResultCommit;
+        var second = new TaskCompletionSource<string>();
+        pull.WhileLooking = async () =>
+        {
+            pull.WhileLooking = null;
+            await platform.GitHub.MergeAsync(pull);
+            (await team.AskForChangesAsync("Use commas")).EnsureSuccessStatusCode();
+            await team.WaitForWorkerAsync();
+            second.SetResult(await BuildAsync(team, first));
+        };
+
+        var commit = await second.Task.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+        var delivered = await team.WaitForOutcomeAsync(outcome => outcome.Delivery?.Commit == commit);
+        Assert.Equal("Ready", delivered.State);
+        Assert.NotEqual(pull, platform.GitHub.Find(delivered.Delivery!.PullRequestUrl!));
+    }
+
+    [Fact]
+    public async Task Assembly_does_not_merge_into_another_branch()
+    {
+        var (team, pull) = await FinishAsync("OnAcceptance");
+        pull.Base = "experiment";
+
+        (await team.AcceptAsync()).EnsureSuccessStatusCode();
+
+        var held = await team.WaitForOutcomeAsync(outcome => outcome.Delivery?.Problem is not null);
+        Assert.StartsWith("Somebody pointed", held.Delivery?.Problem, StringComparison.Ordinal);
+        Assert.False(pull.IsMerged);
+    }
+
+    [Fact]
+    public async Task Merging_into_another_branch_does_not_count_until_it_reaches_the_default_branch()
+    {
+        var (team, pull) = await FinishAsync("ByFounder");
+        pull.Base = "experiment";
+
+        await platform.GitHub.MergeAsync(pull);
+
+        var held = await team.WaitForOutcomeAsync(outcome => outcome.Delivery?.Problem is not null);
+        Assert.StartsWith("The pull request was merged into experiment", held.Delivery?.Problem, StringComparison.Ordinal);
+        Assert.Equal("Ready", held.State);
+
+        var url = Assert.Single(await team.ListRepositoriesAsync()).Url;
+        await TestGit.RunAsync(platform.PathOf(url), "update-ref", "refs/heads/main", "refs/heads/experiment");
+        await team.WaitForOutcomeAsync(outcome => outcome is { State: "Accepted", Delivery.State: "Merged" });
+    }
+
+    [Fact]
     public async Task Assembly_never_merges_what_was_not_reviewed()
     {
         var (team, pull) = await FinishAsync("OnAcceptance");

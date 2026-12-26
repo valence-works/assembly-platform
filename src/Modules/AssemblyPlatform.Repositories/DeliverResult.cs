@@ -83,7 +83,7 @@ internal sealed class DeliverResult(
 
         // Without GitHub there is nothing Assembly could merge with, so the founder does it.
         return isOnGitHub
-            ? await FollowPullRequestAsync(name!, result, known, cancellationToken)
+            ? await FollowPullRequestAsync(repository, name!, result, known, cancellationToken)
             : known with { State = DeliveryState.Open, Problem = null, MayPass = false };
     }
 
@@ -109,7 +109,7 @@ internal sealed class DeliverResult(
         var pullRequest = known.PullRequestNumber is { } number
             ? await gitHub.GetAsync(repository, number, cancellationToken)
             : await gitHub.FindOpenAsync(repository, known.Branch, cancellationToken);
-        if (pullRequest?.Merged == true)
+        if (pullRequest is { Merged: true, Base.IsDefaultBranch: true })
         {
             return known with { State = DeliveryState.Merged, Problem = null, MayPass = false };
         }
@@ -123,6 +123,7 @@ internal sealed class DeliverResult(
     }
 
     private async Task<Delivery> FollowPullRequestAsync(
+        ProjectRepository projectRepository,
         GitHubRepository repository,
         ReviewedResult result,
         Delivery known,
@@ -134,7 +135,9 @@ internal sealed class DeliverResult(
         }
 
         var pullRequest = await gitHub.GetAsync(repository, number, cancellationToken);
-        if (pullRequest.Merged == true)
+        if (pullRequest.Merged == true
+            && (pullRequest.Base.IsDefaultBranch
+                || await sourceCode.IsMergedAsync(projectRepository, result.Commit, cancellationToken)))
         {
             return known with { State = DeliveryState.Merged, Problem = null, MayPass = false };
         }
@@ -192,9 +195,20 @@ internal sealed class DeliverResult(
     /// </summary>
     private Problem? FindProblem(PullRequest pullRequest, ReviewedResult result)
     {
+        var (branch, defaultBranch) = (pullRequest.Base.Ref, pullRequest.Base.Repo.DefaultBranch);
+        if (pullRequest.Merged == true)
+        {
+            return new($"The pull request was merged into {branch}. Merge that into {defaultBranch} to go on.");
+        }
+
         if (pullRequest.State != "open")
         {
             return new("The pull request was closed on GitHub without merging it. Reopen it there to go on.");
+        }
+
+        if (!pullRequest.Base.IsDefaultBranch)
+        {
+            return new($"Somebody pointed the pull request at {branch} on GitHub. Point it back at {defaultBranch}.");
         }
 
         if (pullRequest.Head.Sha != result.Commit)

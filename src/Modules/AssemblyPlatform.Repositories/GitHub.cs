@@ -14,6 +14,7 @@ namespace AssemblyPlatform.Repositories;
 /// <param name="MergeableState">"clean" when it can be merged and every check passed. Null in lists.</param>
 /// <param name="UpdatedAt">When somebody last pushed to it or wrote something.</param>
 /// <param name="Head">What it wants to merge.</param>
+/// <param name="Base">Where it goes.</param>
 internal sealed record PullRequest(
     int Number,
     string HtmlUrl,
@@ -21,9 +22,18 @@ internal sealed record PullRequest(
     bool? Merged,
     string? MergeableState,
     DateTimeOffset UpdatedAt,
-    PullRequestHead Head);
+    PullRequestHead Head,
+    PullRequestBase Base);
 
 internal sealed record PullRequestHead(string Sha);
+
+internal sealed record PullRequestBase(string Ref, RepositoryDetails Repo)
+{
+    /// <summary>Assembly opens it that way, but people can point it at another branch.</summary>
+    public bool IsDefaultBranch => Ref == Repo.DefaultBranch;
+}
+
+internal sealed record RepositoryDetails(string DefaultBranch);
 
 internal sealed record NewPullRequest(string Title, string Body, string Head, string Base);
 
@@ -176,8 +186,6 @@ internal sealed class GitHub(IOptions<GitHubSettings> settings) : IDisposable
             return $"{(int)response.StatusCode} {response.ReasonPhrase}";
         }
     }
-
-    private sealed record RepositoryDetails(string DefaultBranch);
 
     private sealed record GitHubProblem(string? Message, List<GitHubError>? Errors);
 

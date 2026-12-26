@@ -69,7 +69,7 @@ internal sealed class FakeGitHub(string folder) : IAsyncDisposable
     /// <summary>Does what the button on GitHub does.</summary>
     public async Task MergeAsync(FakePullRequest pull)
     {
-        await TestGit.RunAsync(PathOf(pull), "update-ref", "refs/heads/main", $"refs/heads/{pull.Branch}");
+        await TestGit.RunAsync(PathOf(pull), "update-ref", $"refs/heads/{pull.Base}", $"refs/heads/{pull.Branch}");
         pull.State = "closed";
         pull.IsMerged = true;
     }
@@ -165,6 +165,7 @@ internal sealed class FakeGitHub(string folder) : IAsyncDisposable
         mergeable_state = pull.MergeableState,
         updated_at = pull.UpdatedAt,
         head = new { sha = await FindHeadAsync(pull) },
+        @base = new { @ref = pull.Base, repo = new { default_branch = "main" } },
     };
 
     private Task<string> FindHeadAsync(FakePullRequest pull) =>
@@ -184,6 +185,9 @@ internal sealed class FakePullRequest(string repository, int number, string titl
     public string Title => title;
     public string Branch => branch;
     public string State { get; set; } = "open";
+
+    /// <summary>The branch it goes to. People can change that on GitHub.</summary>
+    public string Base { get; set; } = "main";
     public required string MergeableState { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
