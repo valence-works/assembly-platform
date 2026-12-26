@@ -12,6 +12,7 @@
     <ProjectReference Include="../Modules/AssemblyPlatform.Agents/AssemblyPlatform.Agents.csproj"/>
     <ProjectReference Include="../Modules/AssemblyPlatform.Authority/AssemblyPlatform.Authority.csproj"/>
     <ProjectReference Include="../Modules/AssemblyPlatform.Organizations/AssemblyPlatform.Organizations.csproj"/>
+    <ProjectReference Include="../Modules/AssemblyPlatform.Repositories/AssemblyPlatform.Repositories.csproj"/>
     <ProjectReference Include="../Modules/AssemblyPlatform.Work/AssemblyPlatform.Work.csproj"/>
   </ItemGroup>
 </Project>

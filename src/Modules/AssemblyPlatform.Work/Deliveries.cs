@@ -1,0 +1,78 @@
+using AssemblyPlatform.Data;
+using AssemblyPlatform.Data.Queue;
+using AssemblyPlatform.Work.Contracts;
+using Microsoft.EntityFrameworkCore;
+
+namespace AssemblyPlatform.Work;
+
+internal sealed class Deliveries(
+    WorkDbContext database,
+    DatabaseTransaction transaction,
+    WorkQueue queue,
+    History history) : IDeliveries
+{
+    public const int MaximumProblemLength = 1000;
+
+    public async Task<List<ReviewedResult>> ListAsync(CancellationToken cancellationToken)
+    {
+        var outcomes = await database.Outcomes
+            .AsNoTracking()
+            .Where(outcome => outcome.MergedAt == null && outcome.ResultCommit != null && outcome.RepositoryId != null)
+            .Where(outcome => outcome.State == OutcomeState.Ready
+                || outcome.State == OutcomeState.Accepted
+                || (outcome.State == OutcomeState.Rejected && outcome.Delivery!.State == DeliveryState.Open))
+            .Where(outcome => !database.Settings.Any(settings =>
+                settings.OrganizationId == outcome.OrganizationId && settings.IsPaused))
+            .OrderBy(outcome => outcome.StatedAt)
+            .ToListAsync(cancellationToken);
+        return outcomes.ConvertAll(outcome => new ReviewedResult(
+            outcome.Id,
+            outcome.ProjectId,
+            outcome.RepositoryId!.Value,
+            outcome.Statement,
+            outcome.ResultCommit!,
+            FindGoal(outcome),
+            outcome.Delivery));
+    }
+
+    public Task RecordAsync(Guid outcomeId, Delivery delivery, CancellationToken cancellationToken) =>
+        transaction.RunExclusiveAsync(
+            outcomeId,
+            async () =>
+            {
+                var outcome = await database.Outcomes.SingleAsync(o => o.Id == outcomeId, cancellationToken);
+                var earlier = outcome.Delivery;
+                outcome.Deliver(delivery with { Problem = Shorten(delivery.Problem) });
+                if (earlier?.PullRequestUrl is null && delivery.PullRequestUrl is { } opened)
+                {
+                    history.AddWithoutAgent(outcome, HistoryKind.PullRequestOpened, opened);
+                }
+
+                if (earlier?.State != DeliveryState.Merged && delivery.State == DeliveryState.Merged)
+                {
+                    history.AddWithoutAgent(outcome, HistoryKind.ResultMerged, delivery.PullRequestUrl);
+                    await queue.EnqueueAsync(AdvanceOutcome.StepKind, outcome.Id, cancellationToken);
+                }
+
+                return await database.SaveChangesAsync(cancellationToken);
+            },
+            cancellationToken);
+
+    private static DeliveryGoal FindGoal(Outcome outcome)
+    {
+        if (outcome.State == OutcomeState.Rejected)
+        {
+            return DeliveryGoal.Withdraw;
+        }
+
+        return outcome.Rules.Merging switch
+        {
+            Merging.AfterReview => DeliveryGoal.Merge,
+            Merging.OnAcceptance when outcome.State == OutcomeState.Accepted => DeliveryGoal.Merge,
+            _ => DeliveryGoal.Offer,
+        };
+    }
+
+    private static string? Shorten(string? problem) =>
+        problem?.Length > MaximumProblemLength ? problem[..MaximumProblemLength] : problem;
+}

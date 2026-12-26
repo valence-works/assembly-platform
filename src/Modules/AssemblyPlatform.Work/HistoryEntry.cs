@@ -50,4 +50,6 @@ internal enum HistoryKind
     WorkTriedAgain,
     AgentReplaced,
     WaitEnded,
+    PullRequestOpened,
+    ResultMerged,
 }

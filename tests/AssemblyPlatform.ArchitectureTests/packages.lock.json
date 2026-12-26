@@ -439,6 +439,7 @@
         "dependencies": {
           "AssemblyPlatform.Data": "[1.0.0, )",
           "AssemblyPlatform.Organizations.Contracts": "[1.0.0, )",
+          "AssemblyPlatform.Repositories.Contracts": "[1.0.0, )",
           "AssemblyPlatform.Work.Contracts": "[1.0.0, )",
           "CShells.AspNetCore.Abstractions": "[0.0.36, )",
           "ModelContextProtocol.AspNetCore": "[2.5.0, )",
@@ -471,6 +472,7 @@
           "AssemblyPlatform.Authority": "[1.0.0, )",
           "AssemblyPlatform.Data": "[1.0.0, )",
           "AssemblyPlatform.Organizations": "[1.0.0, )",
+          "AssemblyPlatform.Repositories": "[1.0.0, )",
           "AssemblyPlatform.Work": "[1.0.0, )",
           "CShells.AspNetCore": "[0.0.36, )",
           "Microsoft.AspNetCore.OpenApi": "[10.0.16, )"
@@ -486,6 +488,22 @@
       },
       "assemblyplatform.organizations.contracts": {
         "type": "Project"
+      },
+      "assemblyplatform.repositories": {
+        "type": "Project",
+        "dependencies": {
+          "AssemblyPlatform.Data": "[1.0.0, )",
+          "AssemblyPlatform.Organizations.Contracts": "[1.0.0, )",
+          "AssemblyPlatform.Repositories.Contracts": "[1.0.0, )",
+          "AssemblyPlatform.Work.Contracts": "[1.0.0, )",
+          "CShells.AspNetCore.Abstractions": "[0.0.36, )"
+        }
+      },
+      "assemblyplatform.repositories.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "AssemblyPlatform.Organizations.Contracts": "[1.0.0, )"
+        }
       },
       "assemblyplatform.work": {
         "type": "Project",

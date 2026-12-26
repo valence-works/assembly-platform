@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Security.Cryptography;
 using System.Text.Json;
+using AssemblyPlatform.Repositories.Contracts;
 using AssemblyPlatform.Work.Contracts;
 using Microsoft.AspNetCore.Http;
 using ModelContextProtocol.Protocol;
@@ -15,7 +16,7 @@ namespace AssemblyPlatform.Agents;
 internal sealed class AssemblyTools(
     IHttpContextAccessor http,
     AgentRuns runs,
-    SourceCode sourceCode,
+    ISourceCode sourceCode,
     ISessionActions actions)
 {
     public const string Path = "/agents/mcp";

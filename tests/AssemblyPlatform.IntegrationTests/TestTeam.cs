@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using AssemblyPlatform.Data.Queue;
 using AssemblyPlatform.Host;
+using AssemblyPlatform.Organizations.Contracts;
 using AssemblyPlatform.Work;
 using AssemblyPlatform.Work.Contracts;
 using Microsoft.EntityFrameworkCore;
@@ -35,9 +36,13 @@ internal sealed class TestTeam
     public static Task<TestTeam> CreateAsync(PlatformFixture platform, params string[] permissions) =>
         CreateAsync(platform, permissions, rules: null);
 
-    public static async Task<TestTeam> CreateAsync(PlatformFixture platform, string[] permissions, object? rules)
+    public static async Task<TestTeam> CreateAsync(
+        PlatformFixture platform,
+        string[] permissions,
+        object? rules,
+        string? repositoryUrl = null)
     {
-        var team = await CreateOrganizationAsync(platform, permissions, rules);
+        var team = await CreateOrganizationAsync(platform, permissions, rules, repositoryUrl);
         await team.StateOutcomeAsync();
         return team;
     }
@@ -78,7 +83,8 @@ internal sealed class TestTeam
     private static async Task<TestTeam> CreateOrganizationAsync(
         PlatformFixture platform,
         string[] permissions,
-        object? rules)
+        object? rules,
+        string? repositoryUrl = null)
     {
         var team = new TestTeam(platform);
         await team.PutAsync(team.Root, new { name = "Harbor" });
@@ -87,7 +93,7 @@ internal sealed class TestTeam
             await team.SetRulesAsync(rules);
         }
 
-        await team.AddRepositoryAsync();
+        await team.AddRepositoryAsync(repositoryUrl);
         (team.Role, team.Agent) = await team.AddAgentAsync(permissions);
         return team;
     }
@@ -162,6 +168,10 @@ internal sealed class TestTeam
             id,
             new { kind, words, planNumber, commit, taskId = (Guid?)null, cap = (decimal?)null });
     }
+
+    /// <summary>Accepts whatever result is there.</summary>
+    public async Task<HttpResponseMessage> AcceptAsync() =>
+        await DecideAsync(Guid.NewGuid(), "Accept", commit: (await GetOutcomeAsync()).ResultCommit);
 
     /// <summary>Changes how work goes that is already under way.</summary>
     public Task<HttpResponseMessage> InterveneAsync(string kind, Guid? taskId = null, decimal? cap = null) =>
@@ -264,18 +274,42 @@ internal sealed class TestTeam
     /// <summary>Lets <see cref="Agent"/> plan the outcome as a single task, which the founder approves.</summary>
     public async Task<Guid> StartOneTaskAsync()
     {
-        var answer = await ActAsync(lead => lead.PlanAsync(
-            new AgentRequest(Guid.NewGuid(), Agent),
-            Outcome,
-            new([new("Write the file", "The file opens in Excel")]),
-            default));
+        var answer = await PlanOneTaskAsync();
         Assert.True(answer.Accepted, answer.Refusal);
         (await DecideAsync(Guid.NewGuid(), "ApprovePlan")).EnsureSuccessStatusCode();
         return Assert.Single(await ListTasksAsync()).Id;
     }
 
+    /// <summary>Plans the outcome as a single task and has this commit submitted and approved.</summary>
+    public async Task FinishAsync(string commit)
+    {
+        var answer = await PlanOneTaskAsync();
+        Assert.True(answer.Accepted, answer.Refusal);
+        await FinishOnlyTaskAsync(commit);
+    }
+
+    /// <summary>Has two more agents build and review the only task of the outcome.</summary>
+    public async Task FinishOnlyTaskAsync(string commit)
+    {
+        var (_, builder) = await AddAgentAsync("Submit");
+        var (_, reviewer) = await AddAgentAsync("ReportFinding", "ApproveReview");
+        var work = new TaskInProgress(this, Assert.Single(await ListTasksAsync()).Id, builder, reviewer);
+        await work.TakeAsync();
+        await work.SubmitAsync(commit);
+        await work.ApproveAsync(commit);
+    }
+
+    private Task<ActionAnswer> PlanOneTaskAsync() =>
+        ActAsync(lead => lead.PlanAsync(
+            new AgentRequest(Guid.NewGuid(), Agent),
+            Outcome,
+            new([new("Write the file", "The file opens in Excel")]),
+            default));
+
     public Task<List<SubmissionView>> ListSubmissionsAsync(Guid task) =>
         GetAsync<SubmissionView>($"{Root}/outcomes/{Outcome}/tasks/{task}/submissions");
+
+    public Task<List<ProjectRepository>> ListRepositoriesAsync() => GetAsync<ProjectRepository>($"{Root}/repositories");
 
     public async Task<OutcomeView> GetOutcomeAsync() =>
         (await GetAsync<OutcomeView>($"{Root}/outcomes")).Single(outcome => outcome.Id == Outcome);
@@ -315,7 +349,9 @@ internal sealed class TestTeam
     private async Task<List<T>> GetAsync<T>(string path) => (await client.GetFromJsonAsync<List<T>>(path))!;
 }
 
-internal sealed record OutcomeView(Guid Id, string State, int PlanNumber, string? ResultCommit, ObstacleView? Obstacle, WaitView? Wait, Guid? RepositoryId);
+internal sealed record OutcomeView(Guid Id, string State, int PlanNumber, string? ResultCommit, ObstacleView? Obstacle, WaitView? Wait, Guid? RepositoryId, DeliveryView? Delivery);
+
+internal sealed record DeliveryView(string Branch, string? Commit, string? PullRequestUrl, string State, string? Problem);
 
 internal sealed record WaitView(Guid OutcomeId, string Reason);
 

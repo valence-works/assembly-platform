@@ -1,26 +1,18 @@
 using System.Collections.Concurrent;
 using AssemblyPlatform.Organizations.Contracts;
+using AssemblyPlatform.Repositories.Contracts;
 using Microsoft.Extensions.Options;
 
-namespace AssemblyPlatform.Agents;
+namespace AssemblyPlatform.Repositories;
 
-/// <summary>
-/// Assembly's own copy of every repository. It holds each submitted version, so none is lost with a workspace,
-/// and agents never see where it came from or how to get in.
-/// </summary>
 /// <remarks>
 /// Never run git inside a workspace that an agent has worked in: its configuration can make git run any program.
 /// Fetching from it is safe.
 /// </remarks>
-internal sealed class SourceCode(IOptions<AgentSettings> settings)
+internal sealed class SourceCode(IOptions<RepositorySettings> settings, GitHub gitHub) : ISourceCode
 {
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> locks = new();
 
-    /// <summary>Makes a new workspace.</summary>
-    /// <param name="repository">What to work on.</param>
-    /// <param name="commit">The submitted version to start from, or null for the newest code of the repository.</param>
-    /// <param name="folder">Where to put it. Exists only once it is complete.</param>
-    /// <param name="cancellationToken">Cancels it.</param>
     public Task CopyToAsync(
         ProjectRepository repository,
         string? commit,
@@ -52,15 +44,6 @@ internal sealed class SourceCode(IOptions<AgentSettings> settings)
             },
             cancellationToken);
 
-    /// <summary>
-    /// Takes a commit out of a workspace and keeps it. Returns why it cannot be a version of this work, or null
-    /// when it can.
-    /// </summary>
-    /// <param name="repositoryId">What the workspace is a copy of.</param>
-    /// <param name="folder">The workspace.</param>
-    /// <param name="commit">The commit to keep.</param>
-    /// <param name="startCommit">The approved version it has to build on, or null when there is none yet.</param>
-    /// <param name="cancellationToken">Cancels it.</param>
     public async Task<string?> KeepAsync(
         Guid repositoryId,
         string folder,
@@ -94,6 +77,49 @@ internal sealed class SourceCode(IOptions<AgentSettings> settings)
             cancellationToken);
     }
 
+    /// <summary>Puts a kept version on a branch, but never over something else that is there.</summary>
+    public Task PushAsync(
+        ProjectRepository repository,
+        string commit,
+        string branch,
+        CancellationToken cancellationToken) =>
+        RunExclusiveAsync(
+            repository.Id,
+            async copy =>
+            {
+                if (!Directory.Exists(copy)
+                    || !(await Git.TryRunAsync(
+                        copy, ["rev-parse", "--verify", "--quiet", KeptVersion(commit)], cancellationToken)).Succeeded)
+                {
+                    throw new DeliveryException("Assembly no longer has this version. Ask for changes to have it rebuilt.");
+                }
+
+                var pushed = await Git.TryRunAsync(
+                    copy,
+                    ["push", "--quiet", repository.Url, $"{KeptVersion(commit)}:refs/heads/{branch}"],
+                    cancellationToken,
+                    gitHub.AllowGit(repository.Url));
+                return pushed.Succeeded
+                    ? true
+                    : throw new DeliveryException($"Git could not push the result: {pushed.Error.Trim()}");
+            },
+            cancellationToken);
+
+    /// <summary>Whether the newest code of the repository contains this version.</summary>
+    public Task<bool> IsMergedAsync(
+        ProjectRepository repository,
+        string commit,
+        CancellationToken cancellationToken) =>
+        RunExclusiveAsync(
+            repository.Id,
+            async copy =>
+            {
+                await UpdateAsync(repository, copy, cancellationToken);
+                return (await Git.TryRunAsync(
+                    copy, ["merge-base", "--is-ancestor", commit, "HEAD"], cancellationToken)).Succeeded;
+            },
+            cancellationToken);
+
     /// <summary>The first version only has to share history with the repository, which may have moved on.</summary>
     private static async Task<bool> BuildsOnAsync(
         string copy,
@@ -112,30 +138,40 @@ internal sealed class SourceCode(IOptions<AgentSettings> settings)
             || (await Git.TryRunAsync(copy, ["merge-base", "HEAD", commit], cancellationToken)).Succeeded;
     }
 
-    private static async Task UpdateAsync(
+    private async Task UpdateAsync(
         ProjectRepository repository,
         string copy,
         CancellationToken cancellationToken)
     {
+        var access = gitHub.AllowGit(repository.Url);
         if (Directory.Exists(copy))
         {
             await Git.RunAsync(
-                copy, ["fetch", "--quiet", "--prune", "origin", "+refs/heads/*:refs/heads/*"], cancellationToken);
-            await FollowDefaultBranchAsync(copy, cancellationToken);
+                copy,
+                ["fetch", "--quiet", "--prune", "origin", "+refs/heads/*:refs/heads/*"],
+                cancellationToken,
+                access);
+            await FollowDefaultBranchAsync(copy, access, cancellationToken);
             return;
         }
 
         var unfinished = PrepareUnfinished(copy);
         await Git.RunAsync(
-            Path.GetDirectoryName(copy)!, ["clone", "--quiet", "--bare", repository.Url, unfinished], cancellationToken);
+            Path.GetDirectoryName(copy)!,
+            ["clone", "--quiet", "--bare", repository.Url, unfinished],
+            cancellationToken,
+            access);
         Directory.Move(unfinished, copy);
     }
 
     /// <summary>Fetching does not notice a renamed default branch, and the copy would then look empty.</summary>
-    private static async Task FollowDefaultBranchAsync(string copy, CancellationToken cancellationToken)
+    private static async Task FollowDefaultBranchAsync(
+        string copy,
+        Dictionary<string, string> access,
+        CancellationToken cancellationToken)
     {
         const string start = "ref: ";
-        var head = await Git.RunAsync(copy, ["ls-remote", "--symref", "origin", "HEAD"], cancellationToken);
+        var head = await Git.RunAsync(copy, ["ls-remote", "--symref", "origin", "HEAD"], cancellationToken, access);
         if (head.StartsWith(start, StringComparison.Ordinal))
         {
             await Git.RunAsync(copy, ["symbolic-ref", "HEAD", head[start.Length..head.IndexOf('\t')]], cancellationToken);
@@ -166,7 +202,7 @@ internal sealed class SourceCode(IOptions<AgentSettings> settings)
         await gate.WaitAsync(cancellationToken);
         try
         {
-            return await action(Path.Combine(settings.Value.WorkspaceFolder, "repositories", $"{repositoryId}.git"));
+            return await action(Path.Combine(settings.Value.Folder, $"{repositoryId}.git"));
         }
         finally
         {

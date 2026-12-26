@@ -11,6 +11,7 @@
     <PackageReference Include="StreamJsonRpc"/>
     <ProjectReference Include="../../AssemblyPlatform.Data/AssemblyPlatform.Data.csproj"/>
     <ProjectReference Include="../AssemblyPlatform.Organizations.Contracts/AssemblyPlatform.Organizations.Contracts.csproj"/>
+    <ProjectReference Include="../AssemblyPlatform.Repositories.Contracts/AssemblyPlatform.Repositories.Contracts.csproj"/>
     <ProjectReference Include="../AssemblyPlatform.Work.Contracts/AssemblyPlatform.Work.Contracts.csproj"/>
   </ItemGroup>
 </Project>

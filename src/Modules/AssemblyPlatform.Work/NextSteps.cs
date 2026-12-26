@@ -54,18 +54,21 @@ internal sealed class NextSteps(
             return null;
         }
 
-        var state = await database.Outcomes
-            .Where(other => other.Id == outcome.Wait.OutcomeId)
-            .Select(other => other.State)
+        // Accepted is not enough: this one has to build on the code of the other.
+        var other = await database.Outcomes
+            .Where(o => o.Id == outcome.Wait.OutcomeId)
+            .Select(o => new { o.State, o.MergedAt })
             .SingleAsync(cancellationToken);
-        return state switch
+        if (other.MergedAt is not null)
         {
-            OutcomeState.Accepted => null,
-            OutcomeState.Rejected => new NextStepsAnswer(
-                [],
-                new Obstacle(ObstacleKind.WaitsInVain, null, "The outcome this one waits for was rejected.")),
-            _ => new NextStepsAnswer([], null),
-        };
+            return null;
+        }
+
+        return new NextStepsAnswer(
+            [],
+            other.State == OutcomeState.Rejected
+                ? new Obstacle(ObstacleKind.WaitsInVain, null, "The outcome this one waits for was rejected.")
+                : null);
     }
 
     private async Task<NextStepsAnswer> FindTaskStepsAsync(Outcome outcome, CancellationToken cancellationToken)

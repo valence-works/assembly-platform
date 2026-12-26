@@ -1,4 +1,4 @@
-using AssemblyPlatform.Agents;
+using AssemblyPlatform.Repositories;
 using AssemblyPlatform.Organizations.Contracts;
 using Microsoft.Extensions.Options;
 
@@ -12,15 +12,15 @@ public sealed class SourceCodeTests : IAsyncLifetime
     private ProjectRepository repository = new(Guid.NewGuid(), "");
 
     public SourceCodeTests() =>
-        sourceCode = new(Options.Create(new AgentSettings { WorkspaceFolder = Path.Combine(folder.FullName, "work") }));
+        sourceCode = new(
+            Options.Create(new RepositorySettings { Folder = Path.Combine(folder.FullName, "copies") }),
+            new GitHub(Options.Create(new GitHubSettings())));
 
     private string Origin => Path.Combine(folder.FullName, "origin");
 
     public async ValueTask InitializeAsync()
     {
-        Directory.CreateDirectory(Origin);
-        await TestGit.RunAsync(Origin, "init", "--quiet", "--initial-branch=main");
-        await CommitAsync(Origin, "first");
+        await TestGit.CreateRepositoryAsync(Origin);
         repository = repository with { Url = new Uri(Origin).AbsoluteUri };
     }
 
@@ -34,7 +34,7 @@ public sealed class SourceCodeTests : IAsyncLifetime
     public async Task A_kept_version_survives_its_workspace()
     {
         var builder = await CopyAsync("builder");
-        var version = await CommitAsync(builder, "work");
+        var version = await TestGit.CommitAsync(builder, "work");
         Assert.Null(await KeepAsync(builder, version));
         Directory.Delete(builder, recursive: true);
 
@@ -48,7 +48,7 @@ public sealed class SourceCodeTests : IAsyncLifetime
     public async Task A_workspace_starts_from_the_newest_code_and_does_not_know_where_it_came_from()
     {
         await CopyAsync("earlier");
-        var newest = await CommitAsync(Origin, "second");
+        var newest = await TestGit.CommitAsync(Origin, "second");
 
         var workspace = await CopyAsync("later");
 
@@ -76,17 +76,17 @@ public sealed class SourceCodeTests : IAsyncLifetime
 
         Assert.True(File.Exists(Path.Combine(workspace, "first")));
         await TestGit.RunAsync(workspace, "checkout", "--quiet", "--orphan", "unrelated");
-        Assert.NotNull(await KeepAsync(workspace, await CommitAsync(workspace, "unrelated")));
+        Assert.NotNull(await KeepAsync(workspace, await TestGit.CommitAsync(workspace, "unrelated")));
     }
 
     [Fact]
     public async Task A_version_has_to_exist_and_to_build_on_what_was_approved()
     {
         var first = await CopyAsync("first");
-        var approved = await CommitAsync(first, "approved");
+        var approved = await TestGit.CommitAsync(first, "approved");
         Assert.Null(await KeepAsync(first, approved));
         var second = await CopyAsync("second");
-        var besideIt = await CommitAsync(second, "beside");
+        var besideIt = await TestGit.CommitAsync(second, "beside");
 
         Assert.Equal(
             "That commit is not in your workspace. Commit your work first.", await KeepAsync(second, new('a', 40)));
@@ -101,7 +101,7 @@ public sealed class SourceCodeTests : IAsyncLifetime
     {
         var workspace = await CopyAsync("workspace");
         await TestGit.RunAsync(workspace, "checkout", "--quiet", "--orphan", "unrelated");
-        var unrelated = await CommitAsync(workspace, "unrelated");
+        var unrelated = await TestGit.CommitAsync(workspace, "unrelated");
 
         Assert.Equal(
             "That commit does not build on the version you started from.", await KeepAsync(workspace, unrelated));
@@ -116,13 +116,4 @@ public sealed class SourceCodeTests : IAsyncLifetime
 
     private Task<string?> KeepAsync(string workspace, string commit, string? startCommit = null) =>
         sourceCode.KeepAsync(repository.Id, workspace, commit, startCommit, default);
-
-    private static async Task<string> CommitAsync(string path, string file)
-    {
-        await File.WriteAllTextAsync(Path.Combine(path, file), file);
-        await TestGit.RunAsync(path, "add", ".");
-        await TestGit.RunAsync(
-            path, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--quiet", "-m", file);
-        return await TestGit.RunAsync(path, "rev-parse", "HEAD");
-    }
 }

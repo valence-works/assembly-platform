@@ -12,7 +12,7 @@ public class PlatformFixture : WebApplicationFactory<PlatformShell>, IAsyncLifet
 {
     private readonly TestDatabase database = new();
 
-    public async ValueTask InitializeAsync()
+    public virtual async ValueTask InitializeAsync()
     {
         await database.CreateAsync();
         await using var scope = await Services.GetRequiredService<PlatformShell>().BeginScopeAsync(default);
@@ -29,11 +29,12 @@ public class PlatformFixture : WebApplicationFactory<PlatformShell>, IAsyncLifet
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>Forgets what a developer's environment says about agents, for the reason below.</summary>
+    /// <summary>Forgets what a developer's environment says about agents and GitHub, for the reason below.</summary>
     static PlatformFixture()
     {
         foreach (var name in Environment.GetEnvironmentVariables().Keys.Cast<string>()
-            .Where(name => name.StartsWith("Agents__", StringComparison.OrdinalIgnoreCase)))
+            .Where(name => name.StartsWith("Agents__", StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith("GitHub__", StringComparison.OrdinalIgnoreCase)))
         {
             Environment.SetEnvironmentVariable(name, null);
         }
