@@ -47,6 +47,7 @@ public sealed class WorkFeature : IWebShellFeature
         SubmissionEndpoints.Map(endpoints);
         SessionEndpoints.Map(endpoints);
         QuestionEndpoints.Map(endpoints);
+        StoppedStepEndpoints.Map(endpoints);
         HistoryEndpoints.Map(endpoints);
     }
 }

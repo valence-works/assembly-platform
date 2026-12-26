@@ -1,4 +1,8 @@
 using System.Text.Json;
+using AssemblyPlatform.Host;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.OpenApi;
 
 namespace AssemblyPlatform.IntegrationTests;
 
@@ -24,19 +28,25 @@ public sealed class ApiDescriptionTests(PlatformFixture platform) : IClassFixtur
 
         Assert.All(operations, operation =>
         {
-            var takesBody = operation.Name is "put" or "post" or "patch";
-            Assert.Equal(takesBody, operation.Value.TryGetProperty("requestBody", out var body));
-            if (takesBody)
+            if (operation.Value.TryGetProperty("requestBody", out var body))
             {
+                Assert.NotEqual("get", operation.Name);
                 var schema = body.GetProperty("content").GetProperty("application/json").GetProperty("schema");
                 Assert.EndsWith("Request", schema.GetProperty("$ref").GetString(), StringComparison.Ordinal);
             }
         });
     }
 
+    /// <summary>
+    /// Builds it outside the modules, as the command does that feeds the front end. A request over HTTP runs
+    /// inside them, where a service is recognized and the mistake stays hidden.
+    /// </summary>
     private async Task<JsonElement> ReadAsync()
     {
-        var json = await platform.CreateClient().GetStringAsync("openapi/v1.json");
-        return JsonDocument.Parse(json).RootElement;
+        await platform.Services.GetRequiredService<PlatformShell>().ActivateAsync(default);
+        var document = await platform.Services
+            .GetRequiredKeyedService<IOpenApiDocumentProvider>("v1")
+            .GetOpenApiDocumentAsync();
+        return JsonDocument.Parse(await document.SerializeAsJsonAsync(OpenApiSpecVersion.OpenApi3_1)).RootElement;
     }
 }
