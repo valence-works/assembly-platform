@@ -133,7 +133,7 @@ public sealed class DeliveryTests(GitHubFixture platform) : IClassFixture<GitHub
         (await team.AcceptAsync()).EnsureSuccessStatusCode();
 
         var held = await team.WaitForOutcomeAsync(outcome => outcome.Delivery?.Problem is not null);
-        Assert.StartsWith("Somebody pointed", held.Delivery?.Problem, StringComparison.Ordinal);
+        Assert.StartsWith("The pull request goes to experiment", held.Delivery?.Problem, StringComparison.Ordinal);
         Assert.False(pull.IsMerged);
     }
 
@@ -146,11 +146,13 @@ public sealed class DeliveryTests(GitHubFixture platform) : IClassFixture<GitHub
         await platform.GitHub.MergeAsync(pull);
 
         var held = await team.WaitForOutcomeAsync(outcome => outcome.Delivery?.Problem is not null);
-        Assert.StartsWith("The pull request was merged into experiment", held.Delivery?.Problem, StringComparison.Ordinal);
+        Assert.Equal(
+            $"The pull request was merged into experiment. Merge {pull.Branch} into main with a merge commit to go on.",
+            held.Delivery?.Problem);
         Assert.Equal("Ready", held.State);
 
         var url = Assert.Single(await team.ListRepositoriesAsync()).Url;
-        await TestGit.RunAsync(platform.PathOf(url), "update-ref", "refs/heads/main", "refs/heads/experiment");
+        await TestGit.RunAsync(platform.PathOf(url), "update-ref", "refs/heads/main", $"refs/heads/{pull.Branch}");
         await team.WaitForOutcomeAsync(outcome => outcome is { State: "Accepted", Delivery.State: "Merged" });
     }
 

@@ -135,11 +135,13 @@ internal sealed class DeliverResult(
         }
 
         var pullRequest = await gitHub.GetAsync(repository, number, cancellationToken);
-        if (pullRequest.Merged == true
-            && (pullRequest.Base.IsDefaultBranch
-                || await sourceCode.IsMergedAsync(projectRepository, result.Commit, cancellationToken)))
+        if (pullRequest.Merged == true)
         {
-            return known with { State = DeliveryState.Merged, Problem = null, MayPass = false };
+            var isDelivered = pullRequest.Base.IsDefaultBranch
+                || await sourceCode.IsMergedAsync(projectRepository, result.Commit, cancellationToken);
+            return isDelivered
+                ? known with { State = DeliveryState.Merged, Problem = null, MayPass = false }
+                : known with { Problem = DescribeDetour(pullRequest, known.Branch), MayPass = false };
         }
 
         if (FindProblem(pullRequest, result) is { } problem)
@@ -195,12 +197,6 @@ internal sealed class DeliverResult(
     /// </summary>
     private Problem? FindProblem(PullRequest pullRequest, ReviewedResult result)
     {
-        var (branch, defaultBranch) = (pullRequest.Base.Ref, pullRequest.Base.Repo.DefaultBranch);
-        if (pullRequest.Merged == true)
-        {
-            return new($"The pull request was merged into {branch}. Merge that into {defaultBranch} to go on.");
-        }
-
         if (pullRequest.State != "open")
         {
             return new("The pull request was closed on GitHub without merging it. Reopen it there to go on.");
@@ -208,7 +204,9 @@ internal sealed class DeliverResult(
 
         if (!pullRequest.Base.IsDefaultBranch)
         {
-            return new($"Somebody pointed the pull request at {branch} on GitHub. Point it back at {defaultBranch}.");
+            return new(
+                $"The pull request goes to {pullRequest.Base.Ref}. Point it at {pullRequest.Base.Repo.DefaultBranch} "
+                + "on GitHub.");
         }
 
         if (pullRequest.Head.Sha != result.Commit)
@@ -232,6 +230,14 @@ internal sealed class DeliverResult(
             _ => new("GitHub is still finding out whether this can be merged.", MayPass: true),
         };
     }
+
+    /// <summary>
+    /// Names the branch and the way to merge it, because Assembly recognizes the result by its commit, which a
+    /// squash replaces.
+    /// </summary>
+    private static string DescribeDetour(PullRequest pullRequest, string branch) =>
+        $"The pull request was merged into {pullRequest.Base.Ref}. Merge {branch} into "
+        + $"{pullRequest.Base.Repo.DefaultBranch} with a merge commit to go on.";
 
     private static string WriteTitle(ReviewedResult result)
     {

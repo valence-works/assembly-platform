@@ -33,6 +33,7 @@ so that GitHub itself refuses a merge without them. The repository has to allow 
 
 A result that turns out to be in the repository already counts as merged. A pull request that
 somebody points at another branch on GitHub counts once its commit reaches the default branch.
+A squash or a rebase makes other commits, so on that detour only a merge commit is recognized.
 
 Rejecting a result closes its pull request. An outcome that waits for another starts once that one is merged.
 
