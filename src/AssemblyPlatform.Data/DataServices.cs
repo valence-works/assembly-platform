@@ -10,6 +10,7 @@ public static class DataServices
     public static IServiceCollection AddAssemblyData(this IServiceCollection services, string connectionString) =>
         services
             .AddSingleton(_ => NpgsqlDataSource.Create(connectionString))
+            .AddSingleton<DatabasePassword>()
             .AddScoped<DatabaseConnection>()
             .AddScoped<DatabaseTransaction>()
             .AddScoped<WorkQueue>()

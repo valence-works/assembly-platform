@@ -8,7 +8,7 @@ internal sealed class AgentSettings
     /// <summary>What agents can run on. An agent that did not pick one runs on the first. Without any, no agent starts.</summary>
     public List<AgentProgram> Programs { get; init; } = [];
 
-    /// <summary>Where agents that run on this machine reach Assembly.</summary>
+    /// <summary>Where agents reach Assembly. In a container, this machine gets another name by itself.</summary>
     public Uri AssemblyUrl { get; init; } = new("http://localhost:5080");
 
     /// <summary>Holds the copies of the source code that agents work in.</summary>
@@ -23,9 +23,19 @@ internal sealed class AgentSettings
 internal sealed class AgentProgram
 {
     public string Name { get; init; } = "";
+
+    /// <summary>The image of the container it runs in. It has to be on this machine already.</summary>
+    public string? Image { get; init; }
+
+    /// <summary>
+    /// Runs it directly on this machine instead, where it can read and do everything Assembly can, including the
+    /// token for GitHub. Somebody has to choose that on purpose.
+    /// </summary>
+    public bool WithoutContainer { get; init; }
+
+    /// <summary>What to run. May be left out when the image says so itself.</summary>
     public string Command { get; init; } = "";
 
-    /// <summary>"{workspace}" stands for the folder of the workspace on this machine.</summary>
     public List<string> Arguments { get; init; } = [];
 
     /// <summary>
@@ -39,10 +49,4 @@ internal sealed class AgentProgram
     /// for every vendor. In dollars.
     /// </summary>
     public decimal DollarsPerMinute { get; init; } = 0.25m;
-
-    /// <summary>Where the program sees its workspace, when it runs in a container. Otherwise left out.</summary>
-    public string? WorkspaceInside { get; init; }
-
-    /// <summary>Where the program reaches Assembly, when it runs in a container. Otherwise left out.</summary>
-    public Uri? AssemblyUrl { get; init; }
 }

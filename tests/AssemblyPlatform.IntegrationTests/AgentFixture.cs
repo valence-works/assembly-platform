@@ -41,11 +41,12 @@ public sealed class AgentFixture : PlatformFixture
         builder.UseSetting("Agents:AssemblyUrl", $"http://localhost:{port}");
         builder.UseSetting("Agents:WorkspaceFolder", Workspaces);
         builder.UseSetting("Repositories:CheckInterval", "00:00:00");
-        string[] programs = ["good", "crash-once", "idle", "never-stop", "cost 3", "missing"];
+        string[] programs = ["good", "crash-once", "idle", "never-stop", "cost 3", "missing", "careless"];
         for (var index = 0; index < programs.Length; index++)
         {
             var section = $"Agents:Programs:{index}";
             builder.UseSetting($"{section}:Name", programs[index]);
+            builder.UseSetting($"{section}:WithoutContainer", programs[index] == "careless" ? "false" : "true");
             builder.UseSetting($"{section}:Command", programs[index] == "missing" ? "no-such-program" : "dotnet");
             string[] arguments =
                 [Path.Combine(AppContext.BaseDirectory, "AssemblyPlatform.SimulatedAgent.dll"), .. $"--{programs[index]}".Split(' ')];

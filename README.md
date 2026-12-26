@@ -12,19 +12,24 @@ instead of a model.
 You need the .NET 10 SDK, Node.js 22 and PostgreSQL 16.
 
 ```bash
-createuser --createdb --pwprompt assembly   # password: assembly
+password=$(openssl rand -hex 16)
+psql postgres --command "CREATE ROLE assembly LOGIN PASSWORD '$password'"
 createdb --owner assembly assembly
+dotnet user-secrets set ConnectionStrings:Assembly --project src/AssemblyPlatform.Host \
+  "Host=localhost;Database=assembly;Username=assembly;Password=$password"
 
 scripts/build.sh
 dotnet run --project src/AssemblyPlatform.Host -- migrate
 dotnet run --project src/AssemblyPlatform.Host
 ```
 
+The password matters: it keeps [agents](docs/agents.md#what-a-container-does-not-stop) out of the database.
+
 Then open the sign-in link that it prints. Every start has a new key, unless you
 [set one](#keep-one-key).
 
 **To look around first,** run `scripts/run-simulated.sh` after `scripts/build.sh` instead. It needs no account and no
-GitHub: agents follow a script, on a database of its own. Give it a repository on your disk, such as
+GitHub: agents follow a script, on a database of its own. It uses the [account for tests](#run-the-checks). Give it a repository on your disk, such as
 `file:///home/you/some-repository`.
 
 **To let real agents work,** [set them up](docs/agents.md) and [connect GitHub](docs/github.md). Start with a private
@@ -32,8 +37,15 @@ repository that may break, a small outcome and a low spending cap.
 
 For front-end work, also run `npm --prefix src/web run dev`.
 
-`scripts/check.sh` runs what a pull request must pass. Tests create and drop their own databases.
-Set `ASSEMBLY_TEST_SERVER` to use a server other than `localhost`.
+### Run the checks
+
+```bash
+psql postgres --command "CREATE ROLE assembly_test LOGIN CREATEDB PASSWORD 'assembly_test'"
+scripts/check.sh
+```
+
+This is what a pull request must pass. Tests create and drop their own databases. Set `ASSEMBLY_TEST_SERVER` to use
+a server other than `localhost`. Tests of containers need Docker, and are skipped without it.
 
 ### Keep one key
 
@@ -51,6 +63,7 @@ Open `http://localhost:5080` and paste it once. Elsewhere than on your own machi
 | `src/AssemblyPlatform.Host` | The web server, the background worker and one-off commands |
 | `src/AssemblyPlatform.Data` | The shared connection, transaction and queue |
 | `src/Modules` | One project per module, plus a `Contracts` project for what others may call |
+| `containers` | The image that agents work in |
 | `tools` | An agent that follows a script, for tests and for trying Assembly |
 | `src/web/src` | The React front end: `chat`, `outcomes`, `organization`, the `frame` around them, `ui` parts and the `api` client |
 | `docs/agents.md` | How to set up agents |

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createContext, useContext } from "react";
 import {
   type Agent,
+  type AgentProgram,
   listAgentPrograms,
   listAgents,
   listProjects,
@@ -27,7 +28,7 @@ export interface Workspace {
   repositories: Repository[];
   roles: Role[];
   agents: Agent[];
-  programs: string[];
+  programs: AgentProgram[];
   rules: Rules;
   isPaused: boolean;
 }

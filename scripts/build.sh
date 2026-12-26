@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 
 dotnet build
 mkdir -p artifacts
-ASPNETCORE_ENVIRONMENT=Development dotnet run --no-build --no-launch-profile \
+ASPNETCORE_ENVIRONMENT=Simulation dotnet run --no-build --no-launch-profile \
   --project src/AssemblyPlatform.Host -- describe-api "$PWD/artifacts/api.json"
 
 cd src/web
