@@ -24,6 +24,25 @@ internal sealed class Session
     public SessionState State { get; private set; } = SessionState.Active;
     public string? Problem { get; private set; }
 
+    /// <summary>In dollars.</summary>
+    public decimal Spent { get; private set; }
+
+    /// <summary>When the agent last did anything.</summary>
+    public DateTimeOffset LastActiveAt { get; private set; } = DateTimeOffset.UtcNow;
+
+    /// <summary>Set when the founder wants failed work tried again. A forgiven failure no longer counts.</summary>
+    public bool IsForgiven { get; set; }
+
+    /// <summary>Reports may arrive out of order, so spending never goes down.</summary>
+    public void Report(decimal spent, bool wasActive)
+    {
+        Spent = Math.Max(Spent, spent);
+        if (wasActive)
+        {
+            LastActiveAt = DateTimeOffset.UtcNow;
+        }
+    }
+
     public void End(SessionState state, string? problem = null)
     {
         if (State != SessionState.Active || state == SessionState.Active)
@@ -47,6 +66,7 @@ internal enum SessionPurpose
     Assign,
     Build,
     Review,
+    RaiseCap,
 }
 
 /// <summary>Stored by name, so renaming one needs a migration.</summary>
@@ -54,7 +74,7 @@ internal enum SessionState
 {
     Active,
 
-    /// <summary>The agent did what the session was for, or is waiting for the founder.</summary>
+    /// <summary>The agent did what the session was for, or somebody else has to act first.</summary>
     Finished,
 
     /// <summary>It ended and the work is still to be done.</summary>

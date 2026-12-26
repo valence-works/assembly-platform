@@ -43,6 +43,13 @@ public interface ISessionActions
         string approval,
         CancellationToken cancellationToken);
 
+    /// <summary>Raises the spending cap of a task, in dollars, as far as the founder's rules allow.</summary>
+    Task<ActionAnswer> RaiseCapAsync(
+        SessionRequest request,
+        Guid taskId,
+        decimal cap,
+        CancellationToken cancellationToken);
+
     /// <summary>Asks something only the founder can answer.</summary>
     Task<ActionAnswer> AskFounderAsync(SessionRequest request, string question, CancellationToken cancellationToken);
 }

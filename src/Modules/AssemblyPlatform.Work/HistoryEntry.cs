@@ -46,4 +46,7 @@ internal enum HistoryKind
     ChangesAsked,
     Rejected,
     ActionRefused,
+    CapRaised,
+    WorkTriedAgain,
+    AgentReplaced,
 }

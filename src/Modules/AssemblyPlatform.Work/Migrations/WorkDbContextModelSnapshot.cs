@@ -71,6 +71,11 @@ namespace AssemblyPlatform.Work.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<decimal?>("Cap")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("cap");
+
                     b.Property<string>("Commit")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
@@ -95,6 +100,10 @@ namespace AssemblyPlatform.Work.Migrations
                     b.Property<int?>("PlanNumber")
                         .HasColumnType("integer")
                         .HasColumnName("plan_number");
+
+                    b.Property<Guid?>("TaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("task_id");
 
                     b.Property<string>("Words")
                         .HasMaxLength(4000)
@@ -225,27 +234,47 @@ namespace AssemblyPlatform.Work.Migrations
                     b.ToTable("notes", "work");
                 });
 
-            modelBuilder.Entity("AssemblyPlatform.Work.OrganizationRules", b =>
+            modelBuilder.Entity("AssemblyPlatform.Work.OrganizationSettings", b =>
                 {
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid")
                         .HasColumnName("organization_id");
 
-                    b.ComplexProperty(typeof(Dictionary<string, object>), "Rules", "AssemblyPlatform.Work.OrganizationRules.Rules#OutcomeRules", b1 =>
+                    b.Property<bool>("IsPaused")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_paused");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Rules", "AssemblyPlatform.Work.OrganizationSettings.Rules#OutcomeRules", b1 =>
                         {
                             b1.IsRequired();
+
+                            b1.Property<decimal?>("LeadMayRaiseCapTo")
+                                .HasPrecision(12, 4)
+                                .HasColumnType("numeric(12,4)")
+                                .HasColumnName("rules_lead_may_raise_cap_to");
+
+                            b1.Property<decimal>("SpendingCap")
+                                .HasPrecision(12, 4)
+                                .HasColumnType("numeric(12,4)")
+                                .HasColumnName("rules_spending_cap");
 
                             b1.Property<string>("StartOfWork")
                                 .IsRequired()
                                 .HasMaxLength(50)
                                 .HasColumnType("character varying(50)")
                                 .HasColumnName("rules_start_of_work");
+
+                            b1.Property<string>("StuckAgent")
+                                .IsRequired()
+                                .HasMaxLength(50)
+                                .HasColumnType("character varying(50)")
+                                .HasColumnName("rules_stuck_agent");
                         });
 
                     b.HasKey("OrganizationId")
-                        .HasName("pk_organization_rules");
+                        .HasName("pk_settings");
 
-                    b.ToTable("organization_rules", "work");
+                    b.ToTable("settings", "work");
                 });
 
             modelBuilder.Entity("AssemblyPlatform.Work.Outcome", b =>
@@ -254,10 +283,6 @@ namespace AssemblyPlatform.Work.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<string>("Obstacle")
-                        .HasColumnType("text")
-                        .HasColumnName("obstacle");
-
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid")
                         .HasColumnName("organization_id");
@@ -265,6 +290,11 @@ namespace AssemblyPlatform.Work.Migrations
                     b.Property<int>("PlanNumber")
                         .HasColumnType("integer")
                         .HasColumnName("plan_number");
+
+                    b.Property<decimal>("PlanningCap")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("planning_cap");
 
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uuid")
@@ -299,15 +329,49 @@ namespace AssemblyPlatform.Work.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Obstacle", "AssemblyPlatform.Work.Outcome.Obstacle#Obstacle", b1 =>
+                        {
+                            b1.Property<string>("Kind")
+                                .IsRequired()
+                                .HasMaxLength(50)
+                                .HasColumnType("character varying(50)")
+                                .HasColumnName("obstacle_kind");
+
+                            b1.Property<Guid?>("TaskId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("obstacle_task_id");
+
+                            b1.Property<string>("Text")
+                                .IsRequired()
+                                .HasColumnType("text")
+                                .HasColumnName("obstacle_text");
+                        });
+
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Rules", "AssemblyPlatform.Work.Outcome.Rules#OutcomeRules", b1 =>
                         {
                             b1.IsRequired();
+
+                            b1.Property<decimal?>("LeadMayRaiseCapTo")
+                                .HasPrecision(12, 4)
+                                .HasColumnType("numeric(12,4)")
+                                .HasColumnName("rules_lead_may_raise_cap_to");
+
+                            b1.Property<decimal>("SpendingCap")
+                                .HasPrecision(12, 4)
+                                .HasColumnType("numeric(12,4)")
+                                .HasColumnName("rules_spending_cap");
 
                             b1.Property<string>("StartOfWork")
                                 .IsRequired()
                                 .HasMaxLength(50)
                                 .HasColumnType("character varying(50)")
                                 .HasColumnName("rules_start_of_work");
+
+                            b1.Property<string>("StuckAgent")
+                                .IsRequired()
+                                .HasMaxLength(50)
+                                .HasColumnType("character varying(50)")
+                                .HasColumnName("rules_stuck_agent");
                         });
 
                     b.HasKey("Id")
@@ -324,6 +388,11 @@ namespace AssemblyPlatform.Work.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<decimal>("Cap")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("cap");
 
                     b.Property<string>("Check")
                         .IsRequired()
@@ -457,6 +526,14 @@ namespace AssemblyPlatform.Work.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ended_at");
 
+                    b.Property<bool>("IsForgiven")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_forgiven");
+
+                    b.Property<DateTimeOffset>("LastActiveAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_active_at");
+
                     b.Property<Guid>("OutcomeId")
                         .HasColumnType("uuid")
                         .HasColumnName("outcome_id");
@@ -475,6 +552,11 @@ namespace AssemblyPlatform.Work.Migrations
                     b.Property<int>("Round")
                         .HasColumnType("integer")
                         .HasColumnName("round");
+
+                    b.Property<decimal>("Spent")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("spent");
 
                     b.Property<DateTimeOffset>("StartedAt")
                         .ValueGeneratedOnAdd()

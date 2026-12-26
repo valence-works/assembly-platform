@@ -16,7 +16,10 @@ internal sealed record OutcomeResponse(
     OutcomeState State,
     int PlanNumber,
     string? ResultCommit,
-    string? Obstacle,
+    Obstacle? Obstacle,
+    decimal PlanningCap,
+    decimal PlanningSpent,
+    decimal Spent,
     DateTimeOffset StatedAt);
 
 internal sealed record StateOutcomeRequest(Guid ProjectId, string Statement);
@@ -45,6 +48,9 @@ internal static class OutcomeEndpoints
                 outcome.PlanNumber,
                 outcome.ResultCommit,
                 outcome.Obstacle,
+                outcome.PlanningCap,
+                database.Sessions.Where(s => s.OutcomeId == outcome.Id && s.TaskId == null).Sum(s => s.Spent),
+                database.Sessions.Where(s => s.OutcomeId == outcome.Id).Sum(s => s.Spent),
                 outcome.StatedAt))
             .ToListAsync(cancellationToken));
 
@@ -71,6 +77,7 @@ internal static class OutcomeEndpoints
             return TypedResults.NotFound();
         }
 
+        var rules = await database.FindRulesAsync(address.OrganizationId, cancellationToken);
         var stored = await stateOutcome.RunAsync(
             new Outcome
             {
@@ -78,7 +85,8 @@ internal static class OutcomeEndpoints
                 OrganizationId = address.OrganizationId,
                 ProjectId = request.ProjectId,
                 Statement = statement,
-                Rules = await database.FindRulesAsync(address.OrganizationId, cancellationToken),
+                Rules = rules,
+                PlanningCap = rules.SpendingCap,
             },
             cancellationToken);
 

@@ -9,7 +9,7 @@ internal sealed record NextStep(Guid AgentId, SessionPurpose Purpose, Guid? Task
 
 /// <param name="Steps">What agents have to do now. Empty when it is the founder's turn.</param>
 /// <param name="Obstacle">What keeps the outcome from moving, for the founder to solve. Null when nothing does.</param>
-internal sealed record NextStepsAnswer(IReadOnlyList<NextStep> Steps, string? Obstacle);
+internal sealed record NextStepsAnswer(IReadOnlyList<NextStep> Steps, Obstacle? Obstacle);
 
 /// <summary>Reads from the record alone what has to happen next, so nothing is forgotten after a restart.</summary>
 internal sealed class NextSteps(
@@ -43,7 +43,7 @@ internal sealed class NextSteps(
             ? await FindLeadStepAsync(
                 outcome,
                 SessionPurpose.Assign,
-                await CountAssignmentsAsync(outcome.Id, cancellationToken),
+                await database.CountAssignmentsAsync(outcome.Id, cancellationToken),
                 cancellationToken)
             : new NextStepsAnswer([], null);
 
@@ -68,7 +68,7 @@ internal sealed class NextSteps(
         CancellationToken cancellationToken) =>
         await organizations.FindLeadAsync(outcome.ProjectId, cancellationToken) is { } lead
             ? new NextStepsAnswer([new NextStep(lead, purpose, null, round)], null)
-            : new NextStepsAnswer([], "This team has no lead.");
+            : new NextStepsAnswer([], new Obstacle(ObstacleKind.NoLead, null, "This team has no lead."));
 
     /// <summary>Everyone who built a version is left out. Permissions decide which of the others may review.</summary>
     private async Task<NextStepsAnswer> FindReviewStepAsync(
@@ -91,13 +91,11 @@ internal sealed class NextSteps(
             }
         }
 
-        return new NextStepsAnswer([], $"No other agent of this team may review \"{task.Title}\".");
+        return new NextStepsAnswer(
+            [],
+            new Obstacle(
+                ObstacleKind.NoReviewer, task.Id, $"No other agent of this team may review \"{task.Title}\"."));
     }
-
-    private Task<int> CountAssignmentsAsync(Guid outcomeId, CancellationToken cancellationToken) =>
-        database.Assignments.CountAsync(
-            assignment => database.Tasks.Any(task => task.Id == assignment.TaskId && task.OutcomeId == outcomeId),
-            cancellationToken);
 
     private Task<List<TaskProgress>> ListTasksAsync(Guid outcomeId, CancellationToken cancellationToken) =>
         database.Tasks

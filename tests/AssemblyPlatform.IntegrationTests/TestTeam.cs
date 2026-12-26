@@ -112,10 +112,16 @@ internal sealed class TestTeam
         int? planNumber = null)
     {
         planNumber ??= (await GetOutcomeAsync()).PlanNumber;
-        return await client.PutAsJsonAsync(
-            $"{Root}/outcomes/{Outcome}/decisions/{id}",
-            new { kind, words, planNumber, commit });
+        return await PutDecisionAsync(
+            id,
+            new { kind, words, planNumber, commit, taskId = (Guid?)null, cap = (decimal?)null });
     }
+
+    /// <summary>Changes how work goes that is already under way.</summary>
+    public Task<HttpResponseMessage> InterveneAsync(string kind, Guid? taskId = null, decimal? cap = null) =>
+        PutDecisionAsync(
+            Guid.NewGuid(),
+            new { kind, words = (string?)null, planNumber = (int?)null, commit = (string?)null, taskId, cap });
 
     public Task<HttpResponseMessage> WriteNoteAsync(Guid id, string text) =>
         client.PutAsJsonAsync($"{Root}/projects/{Organization}/notes/{id}", new { text });
@@ -174,6 +180,13 @@ internal sealed class TestTeam
         UseAsync<ISessionActions, ActionAnswer>(actions =>
             action(actions, new SessionRequest(Guid.NewGuid(), session.Id)));
 
+    /// <summary>Returns whether the agent may go on.</summary>
+    public Task<bool> ReportAsync(SessionView session, decimal spent) =>
+        UseAsync<IAgentSessions, bool>(sessions =>
+            sessions.ReportAsync(session.Id, new SessionReport(spent, WasActive: true), default));
+
+    public Task PauseAsync(bool isPaused) => PutAsync($"{Root}/pause", new { isPaused });
+
     public Task EndSessionAsync(SessionView session, string? problem = null) =>
         UseAsync<IAgentSessions, bool>(async sessions =>
         {
@@ -218,12 +231,16 @@ internal sealed class TestTeam
         }
     }
 
-    private async Task<TResult> UseAsync<TService, TResult>(Func<TService, Task<TResult>> action)
+    /// <summary>Uses a service of the application in a scope of its own, like a separate request.</summary>
+    public async Task<TResult> UseAsync<TService, TResult>(Func<TService, Task<TResult>> action)
         where TService : notnull
     {
         await using var scope = await platform.Services.GetRequiredService<PlatformShell>().BeginScopeAsync(default);
         return await action(scope.ServiceProvider.GetRequiredService<TService>());
     }
+
+    private Task<HttpResponseMessage> PutDecisionAsync(Guid id, object decision) =>
+        client.PutAsJsonAsync($"{Root}/outcomes/{Outcome}/decisions/{id}", decision);
 
     private async Task PutAsync(string path, object body) =>
         (await client.PutAsJsonAsync(path, body)).EnsureSuccessStatusCode();
@@ -231,7 +248,9 @@ internal sealed class TestTeam
     private async Task<List<T>> GetAsync<T>(string path) => (await client.GetFromJsonAsync<List<T>>(path))!;
 }
 
-internal sealed record OutcomeView(string State, int PlanNumber, string? ResultCommit, string? Obstacle);
+internal sealed record OutcomeView(string State, int PlanNumber, string? ResultCommit, ObstacleView? Obstacle);
+
+internal sealed record ObstacleView(string Kind, Guid? TaskId, string Text);
 
 internal sealed record DecisionView(string Kind, string? Words, string? Commit);
 
@@ -241,7 +260,13 @@ internal sealed record HistoryView(string Kind, Guid? AgentId, string? Text);
 
 internal sealed record SessionView(Guid Id, Guid AgentId, string Purpose, Guid? TaskId, string State, string? Problem);
 
-internal sealed record TaskView(Guid Id, string Title, string Check, AssignmentView? Assignment);
+internal sealed record TaskView(
+    Guid Id,
+    string Title,
+    string Check,
+    decimal Cap,
+    decimal Spent,
+    AssignmentView? Assignment);
 
 internal sealed record AssignmentView(Guid AgentId, string State);
 

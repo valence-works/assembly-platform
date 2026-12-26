@@ -87,7 +87,7 @@ public sealed class DecisionTests(PlatformFixture platform) : IClassFixture<Plat
         var listed = await client.GetStringAsync(decisions, TestContext.Current.CancellationToken);
         var decided = await client.PutAsJsonAsync(
             $"{decisions}/{Guid.NewGuid()}",
-            new { kind = "Reject", words = (string?)null, planNumber = (int?)null, commit = (string?)null },
+            new { kind = "Reject", words = (string?)null, planNumber = (int?)null, commit = (string?)null, taskId = (Guid?)null, cap = (decimal?)null },
             TestContext.Current.CancellationToken);
 
         Assert.Equal("[]", listed);

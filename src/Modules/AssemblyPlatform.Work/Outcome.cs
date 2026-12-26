@@ -10,6 +10,10 @@ internal sealed class Outcome
     public required Guid ProjectId { get; init; }
     public required string Statement { get; init; }
     public required OutcomeRules Rules { get; init; }
+
+    /// <summary>What the lead may spend on planning and handing out the work, in dollars.</summary>
+    public required decimal PlanningCap { get; set; }
+
     public OutcomeState State { get; private set; } = OutcomeState.Received;
     public DateTimeOffset StatedAt { get; init; }
 
@@ -20,7 +24,7 @@ internal sealed class Outcome
     public int PlanNumber { get; private set; }
 
     /// <summary>What keeps this outcome from moving, for the founder to solve. Null when nothing does.</summary>
-    public string? Obstacle { get; set; }
+    public Obstacle? Obstacle { get; set; }
 
     public bool IsClosed => State is OutcomeState.Accepted or OutcomeState.Rejected;
 
@@ -52,6 +56,10 @@ internal sealed class Outcome
         State = OutcomeState.Ready;
         ResultCommit = commit;
     }
+
+    /// <summary>Whether this decision answers a plan or a result, instead of changing how the work goes.</summary>
+    public static bool IsAnswer(DecisionKind kind) =>
+        kind is not (DecisionKind.RaiseCap or DecisionKind.TryAgain or DecisionKind.ReplaceAgent);
 
     /// <summary>Returns why the founder cannot decide this now, or null when it is done.</summary>
     public string? Decide(Decision decision)

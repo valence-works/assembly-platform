@@ -39,6 +39,7 @@ if (command is null)
 {
     // After AddShells, because services stop in reverse order and the shells wait for a running step.
     builder.Services.AddHostedService<Dispatcher>();
+    builder.Services.AddHostedService<PeriodicChecks>();
 }
 
 var app = builder.Build();
