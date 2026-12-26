@@ -10,8 +10,8 @@ Agents never push. Assembly does, with a token that they do not get.
 3. Add the repository to a project by its address, such as `https://github.com/you/shop`. It needs a first commit.
    When it moves, change its address there. Unfinished outcomes go on at the new one.
 
-**An agent that runs directly on your machine can read that token,** because it can read all your files. Use a
-[container](agents.md#use-a-container) for anything but a repository you trust.
+Agents work in containers, where that token is not. If you let one run
+[without a container](agents.md#without-a-container), it can read the token.
 
 ## What happens with a result
 

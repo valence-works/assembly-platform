@@ -24,9 +24,10 @@ there are is configuration. The code knows no vendor.
 
 ## Consequences
 
-- An agent's program can do whatever the account it runs under can do. It gets its own copy of the code, no
-  credentials for the repository, and only the environment variables it is configured to get. Real isolation
-  needs a container, which is a matter of configuration too: see [agents.md](../agents.md).
+- A program can do whatever the account it runs under can do, so Assembly runs each agent in a container of its own,
+  with its copy of the code and the environment variables it is configured to get. It starts that container itself,
+  because a command line to copy is easy to get wrong. Running without one has to be asked for: see
+  [agents.md](../agents.md).
 - Not every program says what it costs. Then Assembly counts an amount per minute, so that a spending cap always
   ends the work.
 - A session that lost its program in a restart starts again in the same workspace, with a new briefing.

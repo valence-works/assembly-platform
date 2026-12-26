@@ -13,5 +13,7 @@
     <!-- For tests that run Assembly as a program of its own. Only its own folder has exactly what it runs with. -->
     <AssemblyMetadata Include="HostProgram"
                       Value="$(MSBuildThisFileDirectory)../../src/AssemblyPlatform.Host/bin/$(Configuration)/$(TargetFramework)/AssemblyPlatform.Host.dll"/>
+    <AssemblyMetadata Include="SimulatedAgentFolder"
+                      Value="$(MSBuildThisFileDirectory)../../tools/AssemblyPlatform.SimulatedAgent"/>
   </ItemGroup>
 </Project>

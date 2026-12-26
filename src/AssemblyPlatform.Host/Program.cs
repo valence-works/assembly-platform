@@ -26,7 +26,7 @@ builder.Services.ConfigureHttpJsonOptions(json =>
 builder.Services.AddOpenApi();
 builder.Services.AddAssemblyData(
     builder.Configuration.GetConnectionString("Assembly")
-    ?? throw new InvalidOperationException("Set the connection string 'Assembly'."));
+    ?? throw new InvalidOperationException("Set the connection string 'Assembly'. The README tells how."));
 builder.Services.AddSingleton<PlatformShell>();
 
 builder.AddShells(shells =>

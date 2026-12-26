@@ -22,7 +22,7 @@ export const taskId = "00000000-0000-4000-8000-000000000004";
 /** What Assembly answers about an organization with a lead and nothing else to tell. */
 const defaults: Record<string, unknown> = {
   "/api/organizations": [{ id: organizationId, name: "Harbor" }],
-  "/api/agent-programs": ["Simulated"],
+  "/api/agent-programs": [{ name: "Simulated", isContained: false }],
   "/teams": [{ id: organizationId, name: "Team", leadId }],
   "/projects": [{ id: organizationId, name: "Portal", teamId: organizationId }],
   "/repositories": [

@@ -1,15 +1,17 @@
 using System.Diagnostics;
 using AssemblyPlatform.Work.Contracts;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace AssemblyPlatform.Agents;
 
 /// <summary>Lets one agent do the work of one session, from its briefing to its last report.</summary>
-internal sealed class AgentRun(
+internal sealed partial class AgentRun(
     IOptions<AgentSettings> settings,
     Preparation preparation,
     IAgentSessions sessions,
-    AgentRuns runs)
+    AgentRuns runs,
+    ILogger<AgentRun> logger)
 {
     private static readonly TimeSpan ReportInterval = TimeSpan.FromSeconds(5);
 
@@ -41,14 +43,28 @@ internal sealed class AgentRun(
         var (key, signOut) = runs.SignIn(new SignedInAgent(session.Id, work.Briefing, work.Workspace));
         using (signOut)
         {
-            await using var process = AgentProcess.Start(work.Program, work.Workspace.Folder);
+            var isContained = work.Program.Image is not null;
+            if (!isContained)
+            {
+                LogUncontained(work.Program.Name);
+            }
+
+            await using var container = isContained ? await AgentContainer.ClaimAsync(work.Workspace.Folder) : null;
+            await using var process = AgentProcess.Start(
+                AgentCommand.Write(work.Program, work.Workspace.Folder));
             var ending = process.WorkAsync(
-                work.Program.WorkspaceInside ?? work.Workspace.Folder,
-                DescribeAssembly(work.Program, key),
+                isContained ? AgentContainer.Workspace : work.Workspace.Folder,
+                DescribeAssembly(isContained, key),
                 work.Instructions);
             return await WatchAsync(session, work.Program, process, ending, stopping);
         }
     }
+
+    [LoggerMessage(
+        LogLevel.Warning,
+        "An agent starts on {Program} without a container. It can read and do everything Assembly can, "
+        + "including the token for GitHub.")]
+    private partial void LogUncontained(string program);
 
     /// <summary>Reports until the agent is done or has to stop.</summary>
     private async Task<SessionEnd> WatchAsync(
@@ -75,10 +91,12 @@ internal sealed class AgentRun(
             session.Spent + (process.Cost ?? (decimal)watch.Elapsed.TotalMinutes * program.DollarsPerMinute);
     }
 
-    private McpServer DescribeAssembly(AgentProgram program, string key) =>
+    private McpServer DescribeAssembly(bool isContained, string key) =>
         new(
             "http",
             "assembly",
-            new Uri(program.AssemblyUrl ?? settings.Value.AssemblyUrl, AssemblyTools.Path),
+            new Uri(
+                isContained ? AgentContainer.FindAssembly(settings.Value.AssemblyUrl) : settings.Value.AssemblyUrl,
+                AssemblyTools.Path),
             [new HttpHeader("Authorization", $"Bearer {key}")]);
 }

@@ -7,7 +7,7 @@ public sealed class TestDatabase : IAsyncDisposable
 {
     private readonly string server =
         Environment.GetEnvironmentVariable("ASSEMBLY_TEST_SERVER")
-        ?? "Host=localhost;Username=assembly;Password=assembly";
+        ?? "Host=localhost;Username=assembly_test;Password=assembly_test";
 
     private readonly string name = $"assembly_test_{Guid.NewGuid():N}";
 

@@ -12,13 +12,6 @@ internal sealed class AgentProcess : IAsyncDisposable
     /// <summary>Time for an agent to finish its last sentence before its process is killed.</summary>
     private static readonly TimeSpan StopTime = TimeSpan.FromSeconds(5);
 
-    /// <summary>What most programs cannot run without, on any operating system.</summary>
-    private static readonly string[] BasicEnvironment =
-    [
-        "PATH", "HOME", "USER", "LANG", "TMPDIR", "SHELL",
-        "SystemRoot", "ComSpec", "PATHEXT", "TEMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
-    ];
-
     private readonly Process process;
     private readonly JsonRpc connection;
     private readonly LastWords lastWords;
@@ -52,30 +45,9 @@ internal sealed class AgentProcess : IAsyncDisposable
     /// <summary>What the vendor says the session cost so far, in dollars. Null when it does not tell.</summary>
     public decimal? Cost { get; private set; }
 
-    public static AgentProcess Start(AgentProgram program, string workspace)
-    {
-        var start = new ProcessStartInfo(
-            program.Command,
-            program.Arguments.Select(argument =>
-                argument.Replace("{workspace}", workspace, StringComparison.Ordinal)))
-        {
-            WorkingDirectory = workspace,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        start.Environment.Clear();
-        foreach (var name in BasicEnvironment.Concat(program.Environment))
-        {
-            if (Environment.GetEnvironmentVariable(name) is { } value)
-            {
-                start.Environment[name] = value;
-            }
-        }
-
-        return new AgentProcess(
-            Process.Start(start) ?? throw new InvalidOperationException($"{program.Command} did not start."));
-    }
+    /// <param name="command">What to run, as <see cref="AgentCommand"/> wrote it.</param>
+    public static AgentProcess Start(ProcessStartInfo command) =>
+        new(Process.Start(command) ?? throw new InvalidOperationException($"{command.FileName} did not start."));
 
     /// <summary>Lets the agent work until it stops by itself. Returns what went wrong, or null when nothing did.</summary>
     /// <param name="folder">Where the agent sees its workspace.</param>
@@ -118,8 +90,8 @@ internal sealed class AgentProcess : IAsyncDisposable
     public bool TakeActivity() => Interlocked.Exchange(ref isActive, 0) == 1;
 
     /// <summary>
-    /// Asks the agent to stop, then closes its input, and kills it when neither helps. Closing the input also
-    /// ends an agent in a container, which outlives the program that started it.
+    /// Asks the agent to stop, then closes its input, and kills it when neither helps. An agent in a
+    /// container outlives that, so <see cref="AgentContainer"/> ends it.
     /// </summary>
     public async ValueTask DisposeAsync()
     {

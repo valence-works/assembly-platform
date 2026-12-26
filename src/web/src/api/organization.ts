@@ -6,6 +6,7 @@ export type Project = Schemas["ProjectResponse"];
 export type Repository = Schemas["RepositoryResponse"];
 export type Role = Schemas["RoleResponse"];
 export type Agent = Schemas["AgentResponse"];
+export type AgentProgram = Schemas["AgentProgramResponse"];
 export type Permission = Schemas["Permission"];
 
 const root = "/api/organizations/{organizationId}";

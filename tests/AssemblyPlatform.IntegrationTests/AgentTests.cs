@@ -43,6 +43,7 @@ public sealed class AgentTests(AgentFixture platform) : IClassFixture<AgentFixtu
     [Theory]
     [InlineData("idle", null)]
     [InlineData("missing", "no-such-program")]
+    [InlineData("careless", "Give \"careless\" an image to run in, or set WithoutContainer. See docs/agents.md.")]
     [InlineData("nowhere", "This agent runs on \"nowhere\", which is not set up on this server.")]
     public async Task The_founder_hears_that_an_agent_does_not_get_anywhere(string program, string? problem)
     {
@@ -94,7 +95,7 @@ public sealed class AgentTests(AgentFixture platform) : IClassFixture<AgentFixtu
             sleep 600
             """;
         var program = new AgentProgram { Name = "deaf", Command = "bash", Arguments = ["-c", script] };
-        var process = AgentProcess.Start(program, Path.GetTempPath());
+        var process = AgentProcess.Start(AgentCommand.Write(program, Path.GetTempPath()));
         var work = process.WorkAsync("/", new McpServer("http", "assembly", new("http://localhost"), []), new('x', 200_000));
         await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
         Assert.False(work.IsCompleted);

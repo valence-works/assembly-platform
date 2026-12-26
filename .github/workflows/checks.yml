@@ -20,8 +20,8 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_USER: assembly
-          POSTGRES_PASSWORD: assembly
+          POSTGRES_USER: assembly_test
+          POSTGRES_PASSWORD: assembly_test
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 2s --health-retries 15
     steps:

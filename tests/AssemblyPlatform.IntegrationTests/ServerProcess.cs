@@ -16,10 +16,15 @@ internal sealed class ServerProcess : IAsyncDisposable
     private readonly Dictionary<string, string> settings;
     private Process? process;
 
+    private readonly string urls;
+
+    /// <param name="image">The image agents run in, or null to run them without a container.</param>
     /// <param name="programs">What agents can run on: a name, with the habits of the simulated agent.</param>
-    private ServerProcess(params (string Name, string[] Habits)[] programs)
+    private ServerProcess(string? image, params (string Name, string[] Habits)[] programs)
     {
         DeveloperSettings.Forget();
+        // Containers do not come in through localhost.
+        urls = image is null ? address.AbsoluteUri : $"http://*:{address.Port}";
         settings = new()
         {
             ["ASPNETCORE_ENVIRONMENT"] = "Testing",
@@ -33,7 +38,9 @@ internal sealed class ServerProcess : IAsyncDisposable
         {
             settings[$"Agents__Programs__{index}__Name"] = program.Name;
             settings[$"Agents__Programs__{index}__Command"] = "dotnet";
-            string[] arguments = [Path.Combine(AppContext.BaseDirectory, "AssemblyPlatform.SimulatedAgent.dll"), .. program.Habits];
+            settings[$"Agents__Programs__{index}__{(image is null ? "WithoutContainer" : "Image")}"] = image ?? "true";
+            var programFolder = image is null ? AppContext.BaseDirectory : "/agent";
+            string[] arguments = [Path.Combine(programFolder, "AssemblyPlatform.SimulatedAgent.dll"), .. program.Habits];
             foreach (var (number, argument) in arguments.Index())
             {
                 settings[$"Agents__Programs__{index}__Arguments__{number}"] = argument;
@@ -49,9 +56,15 @@ internal sealed class ServerProcess : IAsyncDisposable
     public string Copies => Path.Combine(folder.FullName, "copies");
     public string Workspaces => Path.Combine(folder.FullName, "workspaces");
 
-    public static async Task<ServerProcess> StartAsync(params (string Name, string[] Habits)[] programs)
+    public static Task<ServerProcess> StartAsync(params (string Name, string[] Habits)[] programs) =>
+        StartAsync(new ServerProcess(image: null, programs));
+
+    /// <summary>Its agents work in containers.</summary>
+    public static Task<ServerProcess> StartContainedAsync(string image, params (string Name, string[] Habits)[] programs) =>
+        StartAsync(new ServerProcess(image, programs));
+
+    private static async Task<ServerProcess> StartAsync(ServerProcess server)
     {
-        var server = new ServerProcess(programs);
         try
         {
             await server.PrepareAsync();
@@ -98,7 +111,7 @@ internal sealed class ServerProcess : IAsyncDisposable
 
     private async Task StartAsync()
     {
-        process = Run("--urls", address.AbsoluteUri);
+        process = Run("--urls", urls);
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
         while (!await IsUpAsync())
         {

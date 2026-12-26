@@ -1,4 +1,10 @@
-import { addAgent, type Agent, pickProgram, type Role } from "../api/organization";
+import {
+  addAgent,
+  type Agent,
+  type AgentProgram,
+  pickProgram,
+  type Role,
+} from "../api/organization";
 import { useRequest } from "../api/useRequest";
 import { Mark } from "../ui/Mark";
 import { ErrorNote } from "../ui/parts";
@@ -27,8 +33,12 @@ export function RoleAgents({ role }: { role: Role }) {
   );
 }
 
+const describe = ({ name, isContained }: AgentProgram) =>
+  isContained ? name : `${name}, without a container`;
+
 function AgentRow({ agent }: { agent: Agent }) {
   const { organization, programs } = useWorkspace();
+  const [standard] = programs;
   const pick = useRequest((_, program: string | null) =>
     pickProgram({ organizationId: organization.id, id: agent.id }, program),
   );
@@ -39,7 +49,7 @@ function AgentRow({ agent }: { agent: Agent }) {
         <Mark agent={agent} />
         <b>{agent.name}</b>
       </span>
-      {programs.length > 0 && (
+      {standard && (
         <label className="row">
           <span className="soft">Program</span>
           <select
@@ -48,13 +58,14 @@ function AgentRow({ agent }: { agent: Agent }) {
             disabled={pick.isPending}
             onChange={(event) => pick.mutate(event.target.value || null)}
           >
-            <option value="">The default, {programs[0]}</option>
-            {[...new Set([...programs, ...(agent.program ? [agent.program] : [])])].map(
-              (program) => (
-                <option key={program} value={program}>
-                  {programs.includes(program) ? program : `${program}, which is not set up`}
-                </option>
-              ),
+            <option value="">The default, {describe(standard)}</option>
+            {programs.map((program) => (
+              <option key={program.name} value={program.name}>
+                {describe(program)}
+              </option>
+            ))}
+            {agent.program && !programs.some(({ name }) => name === agent.program) && (
+              <option value={agent.program}>{agent.program}, which is not set up</option>
             )}
           </select>
         </label>

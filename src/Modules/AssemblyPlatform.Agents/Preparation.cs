@@ -1,3 +1,4 @@
+using AssemblyPlatform.Data;
 using AssemblyPlatform.Organizations.Contracts;
 using AssemblyPlatform.Work.Contracts;
 using Microsoft.Extensions.Options;
@@ -19,6 +20,7 @@ internal sealed class Preparation(
     IOptions<AgentSettings> settings,
     ISessionBriefings briefings,
     IOrganizationDirectory organizations,
+    DatabasePassword databasePassword,
     Workspaces workspaces)
 {
     public async Task<PreparedWork> PrepareAsync(ActiveSession session, CancellationToken cancellationToken)
@@ -28,11 +30,28 @@ internal sealed class Preparation(
         var agent = await organizations.FindProfileAsync(session.AgentId, cancellationToken)
             ?? throw new InvalidOperationException("There is no such agent.");
         var program = FindProgram(agent.Program);
+        await RefuseUnsafeAsync(program, cancellationToken);
         var repositories = await organizations.ListRepositoriesAsync(briefing.ProjectId, cancellationToken);
         var team = await organizations.ListAgentsAsync(briefing.ProjectId, cancellationToken);
         var workspace = await workspaces.OpenAsync(session.Id, briefing, repositories, cancellationToken);
         var instructions = Agents.Instructions.Write(briefing, agent, team, workspace.Repositories);
         return new PreparedWork(briefing, program, workspace, instructions);
+    }
+
+    private async Task RefuseUnsafeAsync(AgentProgram program, CancellationToken cancellationToken)
+    {
+        if (program.Image is null != program.WithoutContainer)
+        {
+            throw new InvalidOperationException(
+                $"Give \"{program.Name}\" an image to run in, or set WithoutContainer. See docs/agents.md.");
+        }
+
+        if (program.Image is not null && !await databasePassword.IsNeededAsync(cancellationToken))
+        {
+            throw new InvalidOperationException(
+                "Assembly's database has a password that everybody knows, or asks for none, so an agent could change "
+                + "every decision. See \"Protect the database\" in docs/agents.md.");
+        }
     }
 
     private AgentProgram FindProgram(string? name) =>
