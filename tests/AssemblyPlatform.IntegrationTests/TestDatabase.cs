@@ -15,7 +15,29 @@ public sealed class TestDatabase : IAsyncDisposable
 
     public Task CreateAsync() => RunOnServerAsync($"CREATE DATABASE {name}");
 
-    public async ValueTask DisposeAsync() => await RunOnServerAsync($"DROP DATABASE IF EXISTS {name} WITH (FORCE)");
+    /// <summary>PostgreSQL refuses while its own maintenance looks at the database, which takes a moment.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        var attemptsLeft = 10;
+        while (!await TryDropAsync(isLastAttempt: --attemptsLeft == 0))
+        {
+            await Task.Delay(200);
+        }
+    }
+
+    private async Task<bool> TryDropAsync(bool isLastAttempt)
+    {
+        try
+        {
+            await RunOnServerAsync($"DROP DATABASE IF EXISTS {name} WITH (FORCE)");
+            return true;
+        }
+        catch (PostgresException exception)
+            when (exception.SqlState == PostgresErrorCodes.InsufficientPrivilege && !isLastAttempt)
+        {
+            return false;
+        }
+    }
 
     private async Task RunOnServerAsync(string sql)
     {

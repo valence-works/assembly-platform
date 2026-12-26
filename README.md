@@ -3,10 +3,9 @@
 Run an organization with people and AI agents. State an outcome in your own words, and a team of
 agents plans it, builds it and reviews it, coming to you only for decisions that are yours.
 
-**Early development.** Today you can create an organization and state an outcome. Through the API only,
-you can add projects and teams, answer plans, questions and results, and read the history. Assembly
-decides which agent works next, but no agent runs yet to do that work.
-There is no sign-in either, so only run it on your own machine.
+**Early development.** Agents of any vendor plan, build and review an outcome by themselves, in their own copy
+of your code. So far you follow them through the API, because the screens are not there yet, and nothing goes
+back to GitHub. There is no sign-in either, so only run it on your own machine.
 
 ## Run it
 
@@ -21,7 +20,9 @@ dotnet run --project src/AssemblyPlatform.Host -- migrate
 dotnet run --project src/AssemblyPlatform.Host
 ```
 
-Then open <http://localhost:5080>. For front-end work, also run `npm --prefix src/web run dev`.
+Then open <http://localhost:5080>. To let agents work, [set them up](docs/agents.md), or run
+`scripts/run-simulated.sh` to look around without an account.
+ For front-end work, also run `npm --prefix src/web run dev`.
 
 `scripts/check.sh` runs what a pull request must pass. Tests create and drop their own databases.
 Set `ASSEMBLY_TEST_SERVER` to use a server other than `localhost`.
@@ -33,7 +34,9 @@ Set `ASSEMBLY_TEST_SERVER` to use a server other than `localhost`.
 | `src/AssemblyPlatform.Host` | The web server, the background worker and one-off commands |
 | `src/AssemblyPlatform.Data` | The shared connection, transaction and queue |
 | `src/Modules` | One project per module, plus a `Contracts` project for what others may call |
+| `tools` | An agent that follows a script, for tests and for trying Assembly |
 | `src/web` | The React front end |
+| `docs/agents.md` | How to set up agents |
 | `docs/decisions` | Why things are the way they are |
 
 ## License

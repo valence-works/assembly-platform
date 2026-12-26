@@ -55,6 +55,7 @@ internal sealed class OrganizationsDbContext(DbContextOptions<OrganizationsDbCon
 
         var agent = modelBuilder.Entity<Agent>();
         agent.Property(a => a.Name).HasMaxLength(Agent.MaximumNameLength);
+        agent.Property(a => a.Program).HasMaxLength(Agent.MaximumNameLength);
         agent.HasOne<Role>().WithMany()
             .HasForeignKey(a => new { a.OrganizationId, a.RoleId })
             .HasPrincipalKey(r => new { r.OrganizationId, r.Id })

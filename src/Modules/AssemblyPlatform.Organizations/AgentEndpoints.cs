@@ -9,9 +9,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AssemblyPlatform.Organizations;
 
-internal sealed record AgentResponse(Guid Id, string Name, Guid RoleId);
+internal sealed record AgentResponse(Guid Id, string Name, Guid RoleId, string? Program);
 
 internal sealed record AddAgentRequest(string Name, Guid RoleId);
+
+/// <param name="Program">What the agent runs on, or null for the default.</param>
+internal sealed record PickProgramRequest(string? Program);
 
 internal static class AgentEndpoints
 {
@@ -20,6 +23,7 @@ internal static class AgentEndpoints
         var agents = endpoints.MapGroup("api/organizations/{organizationId:guid}/agents").WithTags("Organizations");
         agents.MapGet("", ListAsync).WithName("listAgents");
         agents.MapPut("{id:guid}", AddAsync).WithName("addAgent");
+        agents.MapPut("{id:guid}/program", PickProgramAsync).WithName("pickProgram");
     }
 
     private static async Task<Ok<List<AgentResponse>>> ListAsync(
@@ -29,7 +33,7 @@ internal static class AgentEndpoints
         TypedResults.Ok(await database.Agents
             .Where(agent => agent.OrganizationId == organizationId)
             .OrderBy(agent => agent.Name)
-            .Select(agent => new AgentResponse(agent.Id, agent.Name, agent.RoleId))
+            .Select(agent => new AgentResponse(agent.Id, agent.Name, agent.RoleId, agent.Program))
             .ToListAsync(cancellationToken));
 
     private static async Task<Results<Ok<AgentResponse>, NotFound, ValidationProblem, Conflict>> AddAsync(
@@ -68,7 +72,32 @@ internal static class AgentEndpoints
         return stored.OrganizationId == address.OrganizationId
             && stored.RoleId == request.RoleId
             && stored.Name == name
-            ? TypedResults.Ok(new AgentResponse(stored.Id, stored.Name, stored.RoleId))
+            ? TypedResults.Ok(new AgentResponse(stored.Id, stored.Name, stored.RoleId, stored.Program))
             : TypedResults.Conflict();
+    }
+
+    /// <summary>
+    /// Counts from the next session on. A name that is not set up is no mistake here, because the
+    /// configuration may still change: the agent says so when it has to start.
+    /// </summary>
+    private static async Task<Results<NoContent, NotFound, ValidationProblem>> PickProgramAsync(
+        [AsParameters] MemberAddress address,
+        PickProgramRequest request,
+        [FromServices] OrganizationsDbContext database,
+        CancellationToken cancellationToken)
+    {
+        var program = request.Program?.Trim();
+        if (program is not null && !TextColumn.Accepts(program, Agent.MaximumNameLength))
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["program"] = [$"Enter a program name of 1 to {Agent.MaximumNameLength} characters."],
+            });
+        }
+
+        var changed = await database.Agents
+            .Where(agent => agent.Id == address.Id && agent.OrganizationId == address.OrganizationId)
+            .ExecuteUpdateAsync(agent => agent.SetProperty(a => a.Program, program), cancellationToken);
+        return changed == 1 ? TypedResults.NoContent() : TypedResults.NotFound();
     }
 }

@@ -12,6 +12,7 @@ namespace AssemblyPlatform.IntegrationTests;
 internal sealed class TestTeam
 {
     private static readonly TimeSpan WorkerDeadline = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan AgentDeadline = TimeSpan.FromSeconds(90);
 
     private readonly PlatformFixture platform;
     private readonly HttpClient client;
@@ -48,6 +49,27 @@ internal sealed class TestTeam
         params string[] permissions)
     {
         var team = await CreateOrganizationAsync(platform, permissions, rules);
+        await team.PickLeadAsync(team.Agent);
+        await team.StateOutcomeAsync();
+        return team;
+    }
+
+    /// <summary>
+    /// A lead, a builder and a reviewer that are separate programs and work by themselves, on a real repository.
+    /// </summary>
+    /// <param name="platform">The running application.</param>
+    /// <param name="builderProgram">How the builder behaves, by the name of its program.</param>
+    /// <param name="rules">The founder's rules.</param>
+    public static async Task<TestTeam> CreateRunningAsync(AgentFixture platform, string builderProgram, object rules)
+    {
+        var team = new TestTeam(platform);
+        await team.PutAsync(team.Root, new { name = "Harbor" });
+        await team.SetRulesAsync(rules);
+        await team.AddRepositoryAsync(await platform.CreateRepositoryAsync());
+        (team.Role, team.Agent) = await team.AddAgentToAsync(team.Organization, ["Plan", "Assign"], "Lead");
+        var (_, builder) = await team.AddAgentToAsync(team.Organization, ["Submit"], "Builder");
+        await team.AddAgentToAsync(team.Organization, ["ReportFinding", "ApproveReview"], "Reviewer");
+        await team.PickProgramAsync(builder, builderProgram);
         await team.PickLeadAsync(team.Agent);
         await team.StateOutcomeAsync();
         return team;
@@ -106,15 +128,21 @@ internal sealed class TestTeam
         return team;
     }
 
-    public async Task<(Guid Role, Guid Agent)> AddAgentToAsync(Guid team, params string[] permissions)
+    public async Task<(Guid Role, Guid Agent)> AddAgentToAsync(
+        Guid team,
+        string[] permissions,
+        string roleName = "Role")
     {
         var role = Guid.NewGuid();
         var agent = Guid.NewGuid();
-        await PutAsync($"{Root}/roles/{role}", new { name = "Role", instructions = "Do the work.", teamId = team });
+        await PutAsync($"{Root}/roles/{role}", new { name = roleName, instructions = "Do the work.", teamId = team });
         await PutAsync($"{Root}/agents/{agent}", new { name = "Ada", roleId = role });
         (await SetPermissionsAsync(role, permissions)).EnsureSuccessStatusCode();
         return (role, agent);
     }
+
+    public Task PickProgramAsync(Guid agent, string? program) =>
+        PutAsync($"{Root}/agents/{agent}/program", new { program });
 
     public Task<HttpResponseMessage> SetPermissionsAsync(Guid role, params string[] permissions) =>
         client.PutAsJsonAsync($"{Root}/roles/{role}/permissions", new { permissions });
@@ -178,6 +206,27 @@ internal sealed class TestTeam
             await Task.Delay(50, TestContext.Current.CancellationToken);
         }
     }
+
+    /// <summary>Waits for agents that work by themselves, which takes longer than the worker alone.</summary>
+    public async Task<OutcomeView> WaitForOutcomeAsync(Predicate<OutcomeView> isReached)
+    {
+        var deadline = DateTime.UtcNow + AgentDeadline;
+        while (true)
+        {
+            var outcome = await GetOutcomeAsync();
+            if (isReached(outcome))
+            {
+                return outcome;
+            }
+
+            var isStuck = outcome.Obstacle is not null || DateTime.UtcNow > deadline;
+            Assert.False(isStuck, await DescribeSessionsAsync());
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+        }
+    }
+
+    private async Task<string> DescribeSessionsAsync() =>
+        "The agents did not get there. " + string.Join('\n', await ListSessionsAsync());
 
     /// <summary>Lets the worker finish everything it was asked to do.</summary>
     public async Task WaitForWorkerAsync()

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using AssemblyPlatform.Agents;
 using AssemblyPlatform.Authority;
 using AssemblyPlatform.Data;
 using AssemblyPlatform.Host;
@@ -30,9 +31,10 @@ builder.AddShells(shells =>
     shells.WithAssemblies(
         typeof(OrganizationsFeature).Assembly,
         typeof(AuthorityFeature).Assembly,
-        typeof(WorkFeature).Assembly);
+        typeof(WorkFeature).Assembly,
+        typeof(AgentsFeature).Assembly);
     shells.AddShell(PlatformShell.Name, shell => shell
-        .WithFeatures("Organizations", "Authority", "Work")
+        .WithFeatures("Organizations", "Authority", "Work", "Agents")
         .WithConfiguration("WebRouting:Path", ""));
 });
 if (command is null)

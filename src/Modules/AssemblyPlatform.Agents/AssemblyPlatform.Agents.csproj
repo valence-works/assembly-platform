@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App"/>
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="AssemblyPlatform.IntegrationTests"/>
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CShells.AspNetCore.Abstractions"/>
+    <PackageReference Include="ModelContextProtocol.AspNetCore"/>
+    <PackageReference Include="StreamJsonRpc"/>
+    <ProjectReference Include="../../AssemblyPlatform.Data/AssemblyPlatform.Data.csproj"/>
+    <ProjectReference Include="../AssemblyPlatform.Organizations.Contracts/AssemblyPlatform.Organizations.Contracts.csproj"/>
+    <ProjectReference Include="../AssemblyPlatform.Work.Contracts/AssemblyPlatform.Work.Contracts.csproj"/>
+  </ItemGroup>
+</Project>

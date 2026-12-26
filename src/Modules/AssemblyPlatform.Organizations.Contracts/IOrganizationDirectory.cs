@@ -23,6 +23,9 @@ public interface IOrganizationDirectory
     Task<List<ProjectRepository>> ListRepositoriesAsync(Guid projectId, CancellationToken cancellationToken);
 
     /// <summary>Returns null when there is no such agent.</summary>
+    Task<AgentProfile?> FindProfileAsync(Guid agentId, CancellationToken cancellationToken);
+
+    /// <summary>Returns null when there is no such agent.</summary>
     Task<AgentRole?> FindAgentAsync(Guid agentId, CancellationToken cancellationToken);
 }
 
@@ -30,7 +33,13 @@ public interface IOrganizationDirectory
 public sealed record ProjectRepository(Guid Id, string Url);
 
 /// <summary>One agent of a team.</summary>
-public sealed record TeamAgent(Guid Id, string Name, Guid RoleId);
+public sealed record TeamAgent(Guid Id, string Name, Guid RoleId, string RoleName);
+
+/// <param name="Name">The agent.</param>
+/// <param name="RoleName">Its role.</param>
+/// <param name="Instructions">What the founder wrote about that role.</param>
+/// <param name="Program">The name of the program it runs on, or null for the default.</param>
+public sealed record AgentProfile(string Name, string RoleName, string Instructions, string? Program);
 
 /// <summary>Where an agent works and which role it fills.</summary>
 public sealed record AgentRole(Guid OrganizationId, Guid TeamId, Guid RoleId);

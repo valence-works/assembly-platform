@@ -41,7 +41,7 @@ internal sealed class OrganizationDirectory(OrganizationsDbContext database) : I
          join agent in database.Agents on role.Id equals agent.RoleId
          where project.Id == projectId
          orderby agent.Name, agent.Id
-         select new TeamAgent(agent.Id, agent.Name, role.Id))
+         select new TeamAgent(agent.Id, agent.Name, role.Id, role.Name))
         .ToListAsync(cancellationToken);
 
     public Task<List<ProjectRepository>> ListRepositoriesAsync(
@@ -52,6 +52,13 @@ internal sealed class OrganizationDirectory(OrganizationsDbContext database) : I
             .OrderBy(repository => repository.Url)
             .Select(repository => new ProjectRepository(repository.Id, repository.Url))
             .ToListAsync(cancellationToken);
+
+    public Task<AgentProfile?> FindProfileAsync(Guid agentId, CancellationToken cancellationToken) =>
+        (from agent in database.Agents
+         join role in database.Roles on agent.RoleId equals role.Id
+         where agent.Id == agentId
+         select new AgentProfile(agent.Name, role.Name, role.Instructions, agent.Program))
+        .SingleOrDefaultAsync(cancellationToken);
 
     public Task<AgentRole?> FindAgentAsync(Guid agentId, CancellationToken cancellationToken) =>
         (from agent in database.Agents
