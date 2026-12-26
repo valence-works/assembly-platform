@@ -13,11 +13,11 @@ internal sealed class SessionActions(
 
     public Task<ActionAnswer> PlanAsync(
         SessionRequest request,
-        IReadOnlyList<PlannedTask> tasks,
+        OutcomePlan plan,
         CancellationToken cancellationToken) =>
         ActAsync(
             request,
-            (agent, session) => team.PlanAsync(agent, session.OutcomeId, tasks, cancellationToken),
+            (agent, session) => team.PlanAsync(agent, session.OutcomeId, plan, cancellationToken),
             cancellationToken);
 
     public Task<ActionAnswer> AssignAsync(

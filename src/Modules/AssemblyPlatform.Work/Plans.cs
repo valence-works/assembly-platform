@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AssemblyPlatform.Work;
 
-internal sealed class Plans(WorkDbContext database)
+internal sealed class Plans(WorkDbContext database, PlanPlacement placement)
 {
     private const int MaximumTasks = 20;
 
@@ -14,28 +14,41 @@ internal sealed class Plans(WorkDbContext database)
     /// </summary>
     public async Task<string?> AddAsync(
         Outcome outcome,
-        IReadOnlyList<PlannedTask> tasks,
+        OutcomePlan plan,
         CancellationToken cancellationToken)
     {
-        if (tasks.Count is 0 or > MaximumTasks)
+        var tasks = plan.Tasks;
+        if (RefuseTasks(tasks) is { } problem)
         {
-            return $"A plan has 1 to {MaximumTasks} tasks.";
+            return problem;
         }
 
-        if (!tasks.All(IsComplete))
-        {
-            return $"Each task needs a title of at most {OutcomeTask.MaximumTitleLength} characters "
-                + $"and a check of at most {OutcomeTask.MaximumCheckLength}.";
-        }
-
-        if (!outcome.TryPlan())
+        if (outcome.State != OutcomeState.WaitingForPlan)
         {
             return "This outcome is not waiting for a plan.";
+        }
+
+        var repositoryId = await placement.FindRepositoryAsync(outcome, plan.RepositoryId, cancellationToken);
+        if (repositoryId is null)
+        {
+            return "Name one of the repositories of this project.";
+        }
+
+        var wait = plan.WaitFor is { } asked ? new Wait(asked.OutcomeId, asked.Reason.Trim()) : null;
+        if (wait is not null && await placement.RefuseWaitAsync(outcome, wait, cancellationToken) is { } refusal)
+        {
+            return refusal;
         }
 
         var last = await database.Tasks
             .Where(task => task.OutcomeId == outcome.Id)
             .MaxAsync(task => (int?)task.Position, cancellationToken) ?? 0;
+        if (last > 0 && repositoryId != outcome.RepositoryId)
+        {
+            return "The finished tasks of this outcome are in another repository.";
+        }
+
+        outcome.Plan(repositoryId.Value, wait);
         database.AddRange(tasks.Select((task, index) => new OutcomeTask
         {
             Id = Guid.NewGuid(),
@@ -46,6 +59,19 @@ internal sealed class Plans(WorkDbContext database)
             Cap = outcome.Rules.SpendingCap,
         }));
         return null;
+    }
+
+    private static string? RefuseTasks(IReadOnlyList<PlannedTask> tasks)
+    {
+        if (tasks.Count is 0 or > MaximumTasks)
+        {
+            return $"A plan has 1 to {MaximumTasks} tasks.";
+        }
+
+        return tasks.All(IsComplete)
+            ? null
+            : $"Each task needs a title of at most {OutcomeTask.MaximumTitleLength} characters "
+                + $"and a check of at most {OutcomeTask.MaximumCheckLength}.";
     }
 
     private static bool IsComplete(PlannedTask task) =>

@@ -212,7 +212,7 @@ public sealed class DecisionTests(PlatformFixture platform) : IClassFixture<Plat
         team.ActAsync(lead => lead.PlanAsync(
             new AgentRequest(Guid.NewGuid(), team.Agent),
             team.Outcome,
-            [.. titles.Select(title => new PlannedTask(title, "It works"))],
+            new([.. titles.Select(title => new PlannedTask(title, "It works"))]),
             default));
 
     private static Task<ActionAnswer> AssignAsync(TestTeam team, Guid task, Guid agent) =>

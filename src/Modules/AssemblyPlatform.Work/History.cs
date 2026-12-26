@@ -83,6 +83,7 @@ internal sealed class History(WorkDbContext database)
         DecisionKind.RaiseCap => HistoryKind.CapRaised,
         DecisionKind.TryAgain => HistoryKind.WorkTriedAgain,
         DecisionKind.ReplaceAgent => HistoryKind.AgentReplaced,
+        DecisionKind.StopWaiting => HistoryKind.WaitEnded,
         _ => throw new ArgumentOutOfRangeException(nameof(decision), decision, null),
     };
 }

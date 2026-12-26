@@ -99,10 +99,42 @@ namespace AssemblyPlatform.Organizations.Migrations
                     b.HasKey("Id")
                         .HasName("pk_projects");
 
+                    b.HasAlternateKey("OrganizationId", "Id")
+                        .HasName("ak_projects_organization_id_id");
+
                     b.HasIndex("OrganizationId", "TeamId")
                         .HasDatabaseName("ix_projects_organization_id_team_id");
 
                     b.ToTable("projects", "organizations");
+                });
+
+            modelBuilder.Entity("AssemblyPlatform.Organizations.Repository", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("url");
+
+                    b.HasKey("Id")
+                        .HasName("pk_repositories");
+
+                    b.HasIndex("OrganizationId", "ProjectId")
+                        .HasDatabaseName("ix_repositories_organization_id_project_id");
+
+                    b.ToTable("repositories", "organizations");
                 });
 
             modelBuilder.Entity("AssemblyPlatform.Organizations.Role", b =>
@@ -195,6 +227,17 @@ namespace AssemblyPlatform.Organizations.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_projects_teams_organization_id_team_id");
+                });
+
+            modelBuilder.Entity("AssemblyPlatform.Organizations.Repository", b =>
+                {
+                    b.HasOne("AssemblyPlatform.Organizations.Project", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "ProjectId")
+                        .HasPrincipalKey("OrganizationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_repositories_projects_organization_id_project_id");
                 });
 
             modelBuilder.Entity("AssemblyPlatform.Organizations.Role", b =>

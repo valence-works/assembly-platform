@@ -7,10 +7,7 @@ namespace AssemblyPlatform.Work.Contracts;
 public interface ISessionActions
 {
     /// <summary>Splits the outcome into tasks, which are worked on in the given order.</summary>
-    Task<ActionAnswer> PlanAsync(
-        SessionRequest request,
-        IReadOnlyList<PlannedTask> tasks,
-        CancellationToken cancellationToken);
+    Task<ActionAnswer> PlanAsync(SessionRequest request, OutcomePlan plan, CancellationToken cancellationToken);
 
     /// <summary>Offers a task to an agent. Until that agent accepts, the task can still be offered to another.</summary>
     Task<ActionAnswer> AssignAsync(
@@ -57,6 +54,18 @@ public interface ISessionActions
 /// <param name="Id">Picked by the caller. Sending the same request again in the same session returns the first answer.</param>
 /// <param name="SessionId">Must come from how the agent signed in, never from what it wrote.</param>
 public sealed record SessionRequest(Guid Id, Guid SessionId);
+
+/// <param name="Tasks">What has to be done, in this order.</param>
+/// <param name="RepositoryId">Where the work happens. May be left out when the project has one repository.</param>
+/// <param name="WaitFor">Another outcome of the project that has to be done first, or null.</param>
+public sealed record OutcomePlan(
+    IReadOnlyList<PlannedTask> Tasks,
+    Guid? RepositoryId = null,
+    WaitFor? WaitFor = null);
+
+/// <param name="OutcomeId">The outcome that has to be done first.</param>
+/// <param name="Reason">Why, for the founder to read.</param>
+public sealed record WaitFor(Guid OutcomeId, string Reason);
 
 /// <param name="Title">What has to be done.</param>
 /// <param name="Check">How a reviewer can tell that it is done.</param>

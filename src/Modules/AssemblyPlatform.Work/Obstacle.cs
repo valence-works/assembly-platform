@@ -9,9 +9,13 @@ internal sealed record Obstacle(ObstacleKind Kind, Guid? TaskId, string Text);
 /// <summary>Stored by name, so renaming one needs a migration.</summary>
 internal enum ObstacleKind
 {
+    NoRepository,
     NoLead,
     NoReviewer,
     CapReached,
+
+    /// <summary>The outcome this one waits for was rejected.</summary>
+    WaitsInVain,
     AgentStuck,
 
     /// <summary>Replacing the builder does not help here.</summary>

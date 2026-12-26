@@ -22,6 +22,7 @@ public sealed class WorkFeature : IWebShellFeature
             .AddScoped<AgentRequests>()
             .AddScoped<History>()
             .AddScoped<Plans>()
+            .AddScoped<PlanPlacement>()
             .AddScoped<Questions>()
             .AddScoped<Assignments>()
             .AddScoped<Submissions>()
@@ -33,7 +34,8 @@ public sealed class WorkFeature : IWebShellFeature
             .AddScoped<Interventions>()
             .AddScoped<ChangeSettings>()
             .AddScoped<IPeriodicCheck, CheckOnWork>()
-            .AddScoped<IQueueHandler, AdvanceOutcome>();
+            .AddScoped<IQueueHandler, AdvanceOutcome>()
+            .AddScoped<IQueueHandler, WakeWaiting>();
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints, IHostEnvironment? environment)
     {

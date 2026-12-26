@@ -20,9 +20,14 @@ public interface IOrganizationDirectory
     /// <summary>The agents of the team that works on this project, by name.</summary>
     Task<List<TeamAgent>> ListAgentsAsync(Guid projectId, CancellationToken cancellationToken);
 
+    Task<List<ProjectRepository>> ListRepositoriesAsync(Guid projectId, CancellationToken cancellationToken);
+
     /// <summary>Returns null when there is no such agent.</summary>
     Task<AgentRole?> FindAgentAsync(Guid agentId, CancellationToken cancellationToken);
 }
+
+/// <summary>Source code that a project's outcomes may change.</summary>
+public sealed record ProjectRepository(Guid Id, string Url);
 
 /// <summary>One agent of a team.</summary>
 public sealed record TeamAgent(Guid Id, string Name, Guid RoleId);

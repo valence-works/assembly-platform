@@ -22,8 +22,8 @@ internal sealed class TestTeam
         client = platform.CreateClient();
     }
 
-    public Guid Organization { get; } = Guid.NewGuid();
-    public Guid Outcome { get; } = Guid.NewGuid();
+    public Guid Organization { get; private init; } = Guid.NewGuid();
+    public Guid Outcome { get; private init; } = Guid.NewGuid();
     public Guid Role { get; private set; }
     public Guid Agent { get; private set; }
 
@@ -65,6 +65,7 @@ internal sealed class TestTeam
             await team.SetRulesAsync(rules);
         }
 
+        await team.AddRepositoryAsync();
         (team.Role, team.Agent) = await team.AddAgentAsync(permissions);
         return team;
     }
@@ -75,6 +76,23 @@ internal sealed class TestTeam
             $"{Root}/outcomes/{Outcome}",
             new { projectId = Organization, statement = "Customers can export invoices" });
         await WaitUntilOutcomeWaitsForPlanAsync();
+    }
+
+    /// <summary>The same team, looking at another outcome of the same project.</summary>
+    public async Task<TestTeam> StateAnotherOutcomeAsync()
+    {
+        var team = new TestTeam(platform) { Organization = Organization, Role = Role, Agent = Agent };
+        await team.StateOutcomeAsync();
+        return team;
+    }
+
+    public async Task<Guid> AddRepositoryAsync(string? url = null)
+    {
+        var id = Guid.NewGuid();
+        await PutAsync(
+            $"{Root}/repositories/{id}",
+            new { projectId = Organization, url = url ?? $"https://git.example/harbor/{id:N}" });
+        return id;
     }
 
     /// <summary>Adds an agent in a new role of its own. The organization's first team shares its id.</summary>
@@ -187,10 +205,10 @@ internal sealed class TestTeam
 
     public Task PauseAsync(bool isPaused) => PutAsync($"{Root}/pause", new { isPaused });
 
-    public Task EndSessionAsync(SessionView session, string? problem = null) =>
+    public Task EndSessionAsync(SessionView session, string? problem = null, decimal spent = 0) =>
         UseAsync<IAgentSessions, bool>(async sessions =>
         {
-            await sessions.EndAsync(session.Id, problem, default);
+            await sessions.EndAsync(session.Id, new SessionEnd(spent, problem), default);
             return true;
         });
 
@@ -200,7 +218,7 @@ internal sealed class TestTeam
         var answer = await ActAsync(lead => lead.PlanAsync(
             new AgentRequest(Guid.NewGuid(), Agent),
             Outcome,
-            [new PlannedTask("Write the file", "The file opens in Excel")],
+            new([new("Write the file", "The file opens in Excel")]),
             default));
         Assert.True(answer.Accepted, answer.Refusal);
         (await DecideAsync(Guid.NewGuid(), "ApprovePlan")).EnsureSuccessStatusCode();
@@ -211,7 +229,7 @@ internal sealed class TestTeam
         GetAsync<SubmissionView>($"{Root}/outcomes/{Outcome}/tasks/{task}/submissions");
 
     public async Task<OutcomeView> GetOutcomeAsync() =>
-        Assert.Single(await GetAsync<OutcomeView>($"{Root}/outcomes"));
+        (await GetAsync<OutcomeView>($"{Root}/outcomes")).Single(outcome => outcome.Id == Outcome);
 
     public Task<List<DecisionView>> ListDecisionsAsync() =>
         GetAsync<DecisionView>($"{Root}/outcomes/{Outcome}/decisions");
@@ -248,7 +266,9 @@ internal sealed class TestTeam
     private async Task<List<T>> GetAsync<T>(string path) => (await client.GetFromJsonAsync<List<T>>(path))!;
 }
 
-internal sealed record OutcomeView(string State, int PlanNumber, string? ResultCommit, ObstacleView? Obstacle);
+internal sealed record OutcomeView(Guid Id, string State, int PlanNumber, string? ResultCommit, ObstacleView? Obstacle, WaitView? Wait, Guid? RepositoryId);
+
+internal sealed record WaitView(Guid OutcomeId, string Reason);
 
 internal sealed record ObstacleView(string Kind, Guid? TaskId, string Text);
 

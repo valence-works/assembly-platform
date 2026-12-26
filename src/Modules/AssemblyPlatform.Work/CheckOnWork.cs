@@ -24,7 +24,8 @@ internal sealed class CheckOnWork(
             .ToListAsync(cancellationToken);
         foreach (var sessionId in quiet)
         {
-            await sessions.EndAsync(sessionId, "The agent went quiet.", cancellationToken);
+            // Spending only goes up, so the last report still counts.
+            await sessions.EndAsync(sessionId, new SessionEnd(0, "The agent went quiet."), cancellationToken);
         }
 
         // Adding a lead, a reviewer or a permission happens in other modules, which do not know who waits.

@@ -10,7 +10,8 @@ namespace AssemblyPlatform.Work;
 internal sealed class AdvanceOutcome(
     WorkDbContext database,
     NextSteps nextSteps,
-    StuckWork stuckWork) : IQueueHandler
+    StuckWork stuckWork,
+    WorkQueue queue) : IQueueHandler
 {
     public const string StepKind = "work.advance-outcome";
 
@@ -35,6 +36,10 @@ internal sealed class AdvanceOutcome(
         }
 
         await database.SaveChangesAsync(cancellationToken);
+        if (outcome.IsClosed)
+        {
+            await queue.EnqueueAsync(WakeWaiting.StepKind, outcome.Id, cancellationToken);
+        }
     }
 
     private async Task StartAsync(Outcome outcome, List<Session> sessions, CancellationToken cancellationToken)

@@ -16,7 +16,7 @@ internal sealed class Session
     /// <summary>Null when the agent works on the outcome as a whole.</summary>
     public required Guid? TaskId { get; init; }
 
-    /// <summary>Tells one piece of the same work from the next, such as the second version from the first.</summary>
+    /// <summary>Tells one piece of the same work from the next. Work that got nowhere stays in the same round.</summary>
     public required int Round { get; init; }
 
     public DateTimeOffset StartedAt { get; init; }

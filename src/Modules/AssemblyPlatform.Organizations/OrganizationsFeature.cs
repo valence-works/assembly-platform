@@ -22,6 +22,7 @@ public sealed class OrganizationsFeature : IWebShellFeature
         OrganizationEndpoints.Map(endpoints);
         TeamEndpoints.Map(endpoints);
         ProjectEndpoints.Map(endpoints);
+        RepositoryEndpoints.Map(endpoints);
         RoleEndpoints.Map(endpoints);
         AgentEndpoints.Map(endpoints);
     }

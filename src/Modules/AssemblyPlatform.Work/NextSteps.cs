@@ -29,9 +29,40 @@ internal sealed class NextSteps(
 
         return outcome.State switch
         {
-            OutcomeState.WaitingForPlan => await FindLeadStepAsync(
-                outcome, SessionPurpose.Plan, outcome.PlanNumber + 1, cancellationToken),
-            OutcomeState.InProgress => await FindTaskStepsAsync(outcome, cancellationToken),
+            OutcomeState.WaitingForPlan => await FindPlanStepAsync(outcome, cancellationToken),
+            OutcomeState.InProgress => await FindWaitAsync(outcome, cancellationToken)
+                ?? await FindTaskStepsAsync(outcome, cancellationToken),
+            _ => new NextStepsAnswer([], null),
+        };
+    }
+
+    private async Task<NextStepsAnswer> FindPlanStepAsync(Outcome outcome, CancellationToken cancellationToken)
+    {
+        var repositories = await organizations.ListRepositoriesAsync(outcome.ProjectId, cancellationToken);
+        return repositories.Count == 0
+            ? new NextStepsAnswer(
+                [], new Obstacle(ObstacleKind.NoRepository, null, "This project has no repository."))
+            : await FindLeadStepAsync(outcome, SessionPurpose.Plan, outcome.PlanNumber + 1, cancellationToken);
+    }
+
+    /// <summary>Returns null when there is nothing to wait for, or no longer.</summary>
+    private async Task<NextStepsAnswer?> FindWaitAsync(Outcome outcome, CancellationToken cancellationToken)
+    {
+        if (outcome.Wait is null)
+        {
+            return null;
+        }
+
+        var state = await database.Outcomes
+            .Where(other => other.Id == outcome.Wait.OutcomeId)
+            .Select(other => other.State)
+            .SingleAsync(cancellationToken);
+        return state switch
+        {
+            OutcomeState.Accepted => null,
+            OutcomeState.Rejected => new NextStepsAnswer(
+                [],
+                new Obstacle(ObstacleKind.WaitsInVain, null, "The outcome this one waits for was rejected.")),
             _ => new NextStepsAnswer([], null),
         };
     }
@@ -39,12 +70,9 @@ internal sealed class NextSteps(
     private async Task<NextStepsAnswer> FindTaskStepsAsync(Outcome outcome, CancellationToken cancellationToken)
     {
         var tasks = await ListTasksAsync(outcome.Id, cancellationToken);
-        var assigning = tasks.Any(task => task.AgentId is null)
-            ? await FindLeadStepAsync(
-                outcome,
-                SessionPurpose.Assign,
-                await database.CountAssignmentsAsync(outcome.Id, cancellationToken),
-                cancellationToken)
+        var unassigned = tasks.Count(task => task.AgentId is null);
+        var assigning = unassigned > 0
+            ? await FindLeadStepAsync(outcome, SessionPurpose.Assign, unassigned, cancellationToken)
             : new NextStepsAnswer([], null);
 
         // One task at a time, because each builds on the code of the one before.

@@ -38,4 +38,5 @@ internal enum DecisionKind
     RaiseCap,
     TryAgain,
     ReplaceAgent,
+    StopWaiting,
 }

@@ -55,6 +55,8 @@ internal sealed class WorkDbContext(DbContextOptions<WorkDbContext> options) : M
 
         outcome.ComplexProperty(o => o.Obstacle, obstacle =>
             obstacle.Property(o => o.Kind).HasConversion<string>().HasMaxLength(50));
+        outcome.ComplexProperty(o => o.Wait, wait =>
+            wait.Property(w => w.Reason).HasMaxLength(Wait.MaximumReasonLength));
         outcome.Property(o => o.PlanningCap).HasPrecision(MoneyPrecision, MoneyScale);
 
         var settings = modelBuilder.Entity<OrganizationSettings>();

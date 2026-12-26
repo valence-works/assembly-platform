@@ -22,15 +22,15 @@ internal sealed class TeamActions(
     public Task<ActionAnswer> PlanAsync(
         AgentRequest request,
         Guid outcomeId,
-        IReadOnlyList<PlannedTask> tasks,
+        OutcomePlan plan,
         CancellationToken cancellationToken) =>
         requests.AnswerAsync(
             request,
-            new AgentAction(ActionKind.Plan, Permission.Plan, outcomeId, JsonSerializer.Serialize(tasks))
+            new AgentAction(ActionKind.Plan, Permission.Plan, outcomeId, JsonSerializer.Serialize(plan))
             {
-                Text = string.Join('\n', tasks.Select(task => task.Title)),
+                Text = string.Join('\n', plan.Tasks.Select(task => task.Title)),
             },
-            outcome => plans.AddAsync(outcome, tasks, cancellationToken),
+            outcome => plans.AddAsync(outcome, plan, cancellationToken),
             cancellationToken);
 
     public Task<ActionAnswer> AssignAsync(
