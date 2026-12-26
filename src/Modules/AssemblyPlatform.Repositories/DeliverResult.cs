@@ -83,7 +83,7 @@ internal sealed class DeliverResult(
 
         // Without GitHub there is nothing Assembly could merge with, so the founder does it.
         return isOnGitHub
-            ? await FollowPullRequestAsync(name!, result, known, cancellationToken)
+            ? await FollowPullRequestAsync(repository, name!, result, known, cancellationToken)
             : known with { State = DeliveryState.Open, Problem = null, MayPass = false };
     }
 
@@ -109,7 +109,7 @@ internal sealed class DeliverResult(
         var pullRequest = known.PullRequestNumber is { } number
             ? await gitHub.GetAsync(repository, number, cancellationToken)
             : await gitHub.FindOpenAsync(repository, known.Branch, cancellationToken);
-        if (pullRequest?.Merged == true)
+        if (pullRequest is { Merged: true, Base.IsDefaultBranch: true })
         {
             return known with { State = DeliveryState.Merged, Problem = null, MayPass = false };
         }
@@ -123,6 +123,7 @@ internal sealed class DeliverResult(
     }
 
     private async Task<Delivery> FollowPullRequestAsync(
+        ProjectRepository projectRepository,
         GitHubRepository repository,
         ReviewedResult result,
         Delivery known,
@@ -136,7 +137,11 @@ internal sealed class DeliverResult(
         var pullRequest = await gitHub.GetAsync(repository, number, cancellationToken);
         if (pullRequest.Merged == true)
         {
-            return known with { State = DeliveryState.Merged, Problem = null, MayPass = false };
+            var isDelivered = pullRequest.Base.IsDefaultBranch
+                || await sourceCode.IsMergedAsync(projectRepository, result.Commit, cancellationToken);
+            return isDelivered
+                ? known with { State = DeliveryState.Merged, Problem = null, MayPass = false }
+                : known with { Problem = DescribeDetour(pullRequest, known.Branch), MayPass = false };
         }
 
         if (FindProblem(pullRequest, result) is { } problem)
@@ -197,6 +202,13 @@ internal sealed class DeliverResult(
             return new("The pull request was closed on GitHub without merging it. Reopen it there to go on.");
         }
 
+        if (!pullRequest.Base.IsDefaultBranch)
+        {
+            return new(
+                $"The pull request goes to {pullRequest.Base.Ref}. Point it at {pullRequest.Base.Repo.DefaultBranch} "
+                + "on GitHub.");
+        }
+
         if (pullRequest.Head.Sha != result.Commit)
         {
             return new(
@@ -218,6 +230,14 @@ internal sealed class DeliverResult(
             _ => new("GitHub is still finding out whether this can be merged.", MayPass: true),
         };
     }
+
+    /// <summary>
+    /// Names the branch and the way to merge it, because Assembly recognizes the result by its commit, which a
+    /// squash replaces.
+    /// </summary>
+    private static string DescribeDetour(PullRequest pullRequest, string branch) =>
+        $"The pull request was merged into {pullRequest.Base.Ref}. Merge {branch} into "
+        + $"{pullRequest.Base.Repo.DefaultBranch} with a merge commit to go on.";
 
     private static string WriteTitle(ReviewedResult result)
     {
